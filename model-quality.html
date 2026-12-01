@@ -465,16 +465,15 @@ function peopleRows(list) {
   return rows.sort((a, b) => a.order - b.order || (b.verified || 0) - (a.verified || 0));
 }
 // Stacked bar per person: dark green = verified photos left unchanged, orange = verified photos corrected.
-// All bars share one scale, so bar length = that person's verified count.
+// Every bar is the same full width and shows that person's split; the counts are in the columns beside it.
 function peopleChart(rows, firstCol = 'Person') {
-  const max = Math.max(1, ...rows.map(r => r.tool ? r.corrected : r.verified));
   const head = `<div class="mq-pp-head mq-pp-row"><span>${escHtml(firstCol)}</span><span></span><span>Verified</span><span>Unchanged</span><span>Corrected</span><span>% Accuracy</span></div>`;
   const body = rows.map(r => {
-    const seg = (n, color, tip) => n ? `<div style="width:${n / max * 100}%;background:${color}" title="${escHtml(tip)}"></div>` : '';
+    const seg = (n, total, color, tip) => n ? `<div style="width:${n / total * 100}%;background:${color}" title="${escHtml(tip)}"></div>` : '';
     const bar = r.tool
-      ? `<div class="mq-stack" title="${r.corrected} photo(s) changed by the Normalize tools">${seg(r.corrected, '#7a7a7a', `${r.corrected} photo(s) changed by the Normalize tools`)}</div>`
+      ? `<div class="mq-stack" title="${r.corrected} photo(s) changed by the Normalize tools (not part of Verified)"></div>`
       : `<div class="mq-stack" title="${escHtml(r.label)}: ${r.verified} verified = ${r.unchanged} unchanged + ${r.corrected} corrected">
-           ${seg(r.unchanged, KEEP_COLOR, `${r.unchanged} unchanged (of ${r.verified} verified)`)}${seg(r.corrected, CHANGE_COLOR, `${r.corrected} corrected (of ${r.verified} verified)`)}</div>`;
+           ${seg(r.unchanged, r.verified, KEEP_COLOR, `${r.unchanged} unchanged (of ${r.verified} verified)`)}${seg(r.corrected, r.verified, CHANGE_COLOR, `${r.corrected} corrected (of ${r.verified} verified)`)}</div>`;
     const num = (v, label) => `<span class="num${v ? '' : ' zero'}" data-l="${label}">${v == null ? '—' : v}</span>`;
     return `<div class="mq-pp-row">
       <span class="mq-pp-name" title="${escHtml(r.label)}">${escHtml(r.label)}${r.sub ? `<span class="mq-ft-sub">${escHtml(r.sub)}</span>` : ''}</span>
@@ -574,10 +573,10 @@ function render(q, { publicView = false } = {}) {
   const confRows = [['low', 'Low (<55%)'], ['mid', 'Medium (55–79%)'], ['high', 'High (80%+)']]
     .filter(([k]) => c[k] && c[k].n)
     .map(([k, label]) => ({ label, value: c[k].ok / c[k].n, text: `${pct(c[k].ok / c[k].n)} (${c[k].n})` }));
-  const confCard = card('Fully correct by first AI confidence score', confRows.length ? `<div class="q-fill">${bars(confRows, { max: 1, labelW: 128 })}</div>` : empty,
+  const confCard = card('Fully correct by first AI confidence score', confRows.length ? splitBars(confRows, { labelW: 128 }) : empty,
     confRows.length ? `Share of verified photos that were fully correct (artist, style, period and location all kept), grouped by the first confidence score the AI gave each photo. Verified photos in brackets${q.confidenceFallback ? `. ${q.confidenceFallback} photo${q.confidenceFallback === 1 ? '' : 's'} had no saved score and use the current one` : ''}` : '');
   const vr = (q.byVersion || []).map(v => ({ label: `${versionLabel(v.version)} (${v.photos})`, value: v.photos ? v.fullyRight / v.photos : 0, text: pct(v.photos ? v.fullyRight / v.photos : null) }));
-  const verCard = card('Fully correct by prompt version', vr.length ? `<div class="q-fill">${bars(vr, { max: 1, labelW: 150 })}</div>` : empty,
+  const verCard = card('Fully correct by prompt version', vr.length ? splitBars(vr, { labelW: 150 }) : empty,
     vr.length ? 'Share of verified photos that were fully correct (artist, style, period and location all kept), by the prompt version that produced the first answer. Verified photos in brackets' : '');
 
   // ── 5. How was this reviewed? ──
