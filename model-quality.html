@@ -49,7 +49,7 @@
     .mq-pp-row .num { font-variant-numeric: tabular-nums; font-weight: 600; }
     .mq-pp-row .num.zero { color: #bbb; font-weight: 400; }
     .mq-pp-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .mq-pp .mq-stack { height: 12px; }
+    .mq-pp .mq-stack { height: 18px; border-radius: 9px; }
     /* Donut charts: one size everywhere, centered in their card so charts on the same row line up */
     .q-card { display: flex; flex-direction: column; }
     .q-card .q-donut-wrap { flex: 1; align-items: center; justify-content: center; gap: 22px; flex-wrap: wrap; padding: 4px 0 8px; }
@@ -124,8 +124,8 @@
     .mq-cardnote { margin: 14px 0 0; padding-top: 10px; border-top: 1px solid #ece8e2; font-size: 12px; color: #777; line-height: 1.55; }
     .mq-progress-top { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 8px; color: #555; }
     .mq-progress-top span:first-child { font-weight: 600; color: #1a1a1a; }
-    .mq-progress { height: 14px; border-radius: 7px; background: #eee; overflow: hidden; }
-    .mq-progress > div { height: 100%; background: #1b6e3c; border-radius: 7px; }
+    .mq-progress { height: 18px; border-radius: 9px; background: #eee; overflow: hidden; }
+    .mq-progress > div { height: 100%; background: #1b6e3c; border-radius: 9px; }
     .mq-edit-layout { display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 22px; align-items: center; }
     .mq-edit-donut .q-donut-wrap { flex-direction: column; gap: 10px; }
     .mq-edit-donut .q-donut { width: 150px; height: 150px; }
@@ -345,6 +345,17 @@ function bars(rows, { max, color, labelW } = {}) {
     <b>${escHtml(r.text ?? String(r.value))}</b></div>`).join('');
 }
 const KEEP_COLOR = '#1b6e3c', CHANGE_COLOR = '#d98324';
+// Bars split into Unchanged (green) and Corrected (orange); rows: [{label, value = unchanged share 0–1, text}]
+function splitBars(rows, { labelW } = {}) {
+  const body = rows.map(r => {
+    const keep = Math.max(0, Math.min(1, r.value)) * 100;
+    return `<div class="quality-row"${labelW ? ` style="grid-template-columns:${labelW}px 1fr auto"` : ''}><span${labelW ? ' style="overflow:visible;text-overflow:clip"' : ''}>${escHtml(r.label)}</span>
+      <div class="quality-bar" style="display:flex"><div style="width:${keep}%;background:${KEEP_COLOR};border-radius:0"></div><div style="width:${100 - keep}%;background:${CHANGE_COLOR};border-radius:0"></div></div>
+      <b>${escHtml(r.text ?? '')}</b></div>`;
+  }).join('');
+  return `<div class="q-fill">${body}</div>
+    <div class="mq-legend-inline"><span><i style="background:${KEEP_COLOR}"></i>Unchanged</span><span><i style="background:${CHANGE_COLOR}"></i>Corrected</span></div>`;
+}
 // One row per field: a stacked bar plus a count in every column.
 // cols: [{label, key, color?}] — a row's value for a column is row.vals[key]; bar segments use cols that have a color.
 function fieldTable(rows, cols, { total } = {}) {
@@ -530,14 +541,12 @@ function render(q, { publicView = false } = {}) {
     .filter(([, v]) => v && v.rate != null)
     .map(([f, v]) => ({ label: FIELD_LABELS[f] || f, value: v.rate, text: pct(v.rate) }))
     .sort((a, b) => b.value - a.value);
-  const accField = card('Accuracy by field', acc.length ? `<div class="q-fill">${bars(acc, { max: 1 })}</div>` : empty,
-    acc.length ? 'Share of verified photos where the AI’s answer for that field was kept (capitalization, accents and punctuation ignored)' : '');
+  const accField = card('Accuracy by field', acc.length ? splitBars(acc) : empty);
 
   const locRows = (q.byLocationType || []).filter(r => r.verified)
     .map(r => ({ label: r.type, value: r.unchanged / r.verified, text: `${pct(r.unchanged / r.verified)} (${r.verified})`, n: r.verified }))
     .sort((a, b) => b.n - a.n);
-  const accLoc = card('Accuracy by location type', locRows.length ? `<div class="q-fill">${bars(locRows, { max: 1, labelW: 104 })}</div>` : empty,
-    locRows.length ? 'Verified photos grouped by venue type, with the number of verified photos in brackets. Accuracy = the AI’s artist, style, period and location were all kept. The venue type is worked out from keywords in the location name' : '');
+  const accLoc = card('Accuracy by location type', locRows.length ? splitBars(locRows, { labelW: 104 }) : empty);
 
   // ── 3. What needs to be edited? ──
   const fieldRows = fieldKeys.map(f => {
@@ -565,10 +574,10 @@ function render(q, { publicView = false } = {}) {
   const confRows = [['low', 'Low (<55%)'], ['mid', 'Medium (55–79%)'], ['high', 'High (80%+)']]
     .filter(([k]) => c[k] && c[k].n)
     .map(([k, label]) => ({ label, value: c[k].ok / c[k].n, text: `${pct(c[k].ok / c[k].n)} (${c[k].n})` }));
-  const confCard = card('Fully correct by first AI confidence score', confRows.length ? bars(confRows, { max: 1, labelW: 128 }) : empty,
-    confRows.length ? `Share of verified photos that were fully correct (artist, style, period and location all kept), grouped by the first confidence score the AI gave each photo. That score is saved once, so “Re-analyze with AI” never changes it. Verified photos in brackets${q.confidenceFallback ? `. ${q.confidenceFallback} photo${q.confidenceFallback === 1 ? '' : 's'} had no saved score and use the current one` : ''}` : '');
+  const confCard = card('Fully correct by first AI confidence score', confRows.length ? `<div class="q-fill">${bars(confRows, { max: 1, labelW: 128 })}</div>` : empty,
+    confRows.length ? `Share of verified photos that were fully correct (artist, style, period and location all kept), grouped by the first confidence score the AI gave each photo. Verified photos in brackets${q.confidenceFallback ? `. ${q.confidenceFallback} photo${q.confidenceFallback === 1 ? '' : 's'} had no saved score and use the current one` : ''}` : '');
   const vr = (q.byVersion || []).map(v => ({ label: `${versionLabel(v.version)} (${v.photos})`, value: v.photos ? v.fullyRight / v.photos : 0, text: pct(v.photos ? v.fullyRight / v.photos : null) }));
-  const verCard = card('Fully correct by prompt version', vr.length ? bars(vr, { max: 1, labelW: 150 }) : empty,
+  const verCard = card('Fully correct by prompt version', vr.length ? `<div class="q-fill">${bars(vr, { max: 1, labelW: 150 })}</div>` : empty,
     vr.length ? 'Share of verified photos that were fully correct (artist, style, period and location all kept), by the prompt version that produced the first answer. Verified photos in brackets' : '');
 
   // ── 5. How was this reviewed? ──
