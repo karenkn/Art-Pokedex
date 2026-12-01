@@ -340,7 +340,7 @@ function donut(segments, big, small) {
 }
 function bars(rows, { max, color, labelW } = {}) {
   const m = max ?? Math.max(1, ...rows.map(r => r.value));
-  return rows.map(r => `<div class="quality-row"${labelW ? ` style="grid-template-columns:${labelW}px 1fr auto"` : ''}><span${labelW ? ' style="overflow:visible;text-overflow:clip"' : ''}>${escHtml(r.label)}</span>
+  return rows.map(r => `<div class="quality-row"${labelW ? ` style="grid-template-columns:${labelW}px minmax(0,1fr) 92px"` : ''}><span${labelW ? ' style="overflow:visible;text-overflow:clip"' : ''}>${escHtml(r.label)}</span>
     <div class="quality-bar"><div style="width:${Math.round(Math.min(1, r.value / m) * 100)}%;${color ? 'background:' + color : ''}"></div></div>
     <b>${escHtml(r.text ?? String(r.value))}</b></div>`).join('');
 }
@@ -349,7 +349,7 @@ const KEEP_COLOR = '#1b6e3c', CHANGE_COLOR = '#d98324';
 function splitBars(rows, { labelW } = {}) {
   const body = rows.map(r => {
     const keep = Math.max(0, Math.min(1, r.value)) * 100;
-    return `<div class="quality-row"${labelW ? ` style="grid-template-columns:${labelW}px 1fr auto"` : ''}><span${labelW ? ' style="overflow:visible;text-overflow:clip"' : ''}>${escHtml(r.label)}</span>
+    return `<div class="quality-row"${` style="grid-template-columns:${labelW || 76}px minmax(0,1fr) 92px"`}><span${labelW ? ' style="overflow:visible;text-overflow:clip"' : ''}>${escHtml(r.label)}</span>
       <div class="quality-bar" style="display:flex"><div style="width:${keep}%;background:${KEEP_COLOR};border-radius:0"></div><div style="width:${100 - keep}%;background:${CHANGE_COLOR};border-radius:0"></div></div>
       <b>${escHtml(r.text ?? '')}</b></div>`;
   }).join('');
