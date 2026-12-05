@@ -2529,7 +2529,7 @@ function renderDescRating(p) {
       `<button type="button" class="desc-rating-btn${p.descRating === k ? ' selected ' + k : ''}" title="${label}" aria-label="${label}" aria-pressed="${p.descRating === k}" onclick="setDescRating('${p.id}', '${k}')">${face}</button>`).join('')}</span>`;
 }
 async function setDescRating(id, rating) {
-  const p = photos.find(x => x.id === id);
+  const p = photos.find(x => String(x.id) === String(id));
   if (!p || !adminToken) return;
   const prev = p.descRating || null;
   const next = prev === rating ? null : rating;          // tap the selected face again to clear it
@@ -2541,7 +2541,9 @@ async function setDescRating(id, rating) {
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
   } catch (err) {
     p.descRating = prev; renderDescRating(p);
-    MobileUX.toast('Could not save the rating — try again');
+    const why = /HTTP 404/.test(err.message) ? 'the server needs to be redeployed with the latest server.js' : /HTTP 401/.test(err.message) ? 'please log in again' : err.message;
+    MobileUX.toast('Could not save the rating: ' + why);
+    console.error('Description rating failed:', err);
   }
 }
 

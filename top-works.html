@@ -1472,13 +1472,13 @@
         `<button type="button" class="desc-rating-btn${p.descRating===k?' selected '+k:''}" title="${label}" aria-label="${label}" aria-pressed="${p.descRating===k}" onclick="setDescRating('${p.id}','${k}')">${face}</button>`).join('')}</span>`;
   }
   async function setDescRating(id, rating) {
-    const p=photos.find(x=>x.id===id); if(!p||!adminToken) return;
+    const p=photos.find(x=>String(x.id)===String(id)); if(!p||!adminToken) return;
     const prev=p.descRating||null, next=prev===rating?null:rating;
     p.descRating=next; renderDescRating(p);
     try {
       const res=await fetch(`${SERVER_URL}/api/photos/${encodeURIComponent(id)}/description-rating`,{ method:'PATCH', headers:authHeaders(), body:JSON.stringify({rating:next}) });
       if(!res.ok) throw new Error(`HTTP ${res.status}`);
-    } catch(err){ p.descRating=prev; renderDescRating(p); MobileUX.toast('Could not save the rating — try again'); }
+    } catch(err){ p.descRating=prev; renderDescRating(p); const why = /HTTP 404/.test(err.message) ? 'the server needs to be redeployed with the latest server.js' : /HTTP 401/.test(err.message) ? 'please log in again' : err.message; MobileUX.toast('Could not save the rating: '+why); console.error('Description rating failed:',err); }
   }
 
   async function pinPhoto(id, shouldPin) {
