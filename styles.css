@@ -1417,3 +1417,15 @@ body.select-mode .photo-card.selected {
 .modal-action-btn { flex: 1 1 calc(33.333% - 8px); min-width: 0; padding: 0 8px; white-space: nowrap; box-sizing: border-box; }
 .modal-action-bar:has(.review-progress) .modal-action-btn { flex-basis: calc(50% - 8px); }
 @media (max-width: 360px) { .modal-action-btn { font-size: 12.5px; padding: 0 6px; } }
+
+/* ── AI description quality row (happy / neutral / sad) ── */
+.desc-rating { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin: 2px 0 14px; padding: 8px 12px; border: 1px solid #ece8e2; border-radius: 10px; background: #faf8f5; }
+.desc-rating-label { font-size: 12px; color: #777; }
+.desc-rating-btns { display: inline-flex; gap: 8px; }
+.desc-rating-btn { width: 36px; height: 36px; border-radius: 50%; border: 1.5px solid #e0dbd5; background: #fff; font-size: 19px; line-height: 1; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; padding: 0; transition: border-color .15s, background .15s, transform .1s; -webkit-tap-highlight-color: transparent; }
+.desc-rating-btn:hover { border-color: #1a1a1a; }
+.desc-rating-btn:active { transform: scale(.94); }
+.desc-rating-btn.selected.good { border-color: #1b6e3c; background: #e8f5ec; }
+.desc-rating-btn.selected.ok   { border-color: #c79a2b; background: #fff6dc; }
+.desc-rating-btn.selected.bad  { border-color: #c0392b; background: #fdecea; }
+@media (pointer: coarse) { .desc-rating-btn { width: 44px; height: 44px; } }

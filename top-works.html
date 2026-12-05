@@ -727,6 +727,18 @@
 .modal-action-btn { flex: 1 1 calc(33.333% - 8px); min-width: 0; padding: 0 8px; white-space: nowrap; box-sizing: border-box; }
 .modal-action-bar:has(.review-progress) .modal-action-btn { flex-basis: calc(50% - 8px); }
 @media (max-width: 360px) { .modal-action-btn { font-size: 12.5px; padding: 0 6px; } }
+
+/* ── AI description quality row (happy / neutral / sad) ── */
+.desc-rating { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin: 2px 0 14px; padding: 8px 12px; border: 1px solid #ece8e2; border-radius: 10px; background: #faf8f5; }
+.desc-rating-label { font-size: 12px; color: #777; }
+.desc-rating-btns { display: inline-flex; gap: 8px; }
+.desc-rating-btn { width: 36px; height: 36px; border-radius: 50%; border: 1.5px solid #e0dbd5; background: #fff; font-size: 19px; line-height: 1; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; padding: 0; transition: border-color .15s, background .15s, transform .1s; -webkit-tap-highlight-color: transparent; }
+.desc-rating-btn:hover { border-color: #1a1a1a; }
+.desc-rating-btn:active { transform: scale(.94); }
+.desc-rating-btn.selected.good { border-color: #1b6e3c; background: #e8f5ec; }
+.desc-rating-btn.selected.ok   { border-color: #c79a2b; background: #fff6dc; }
+.desc-rating-btn.selected.bad  { border-color: #c0392b; background: #fdecea; }
+@media (pointer: coarse) { .desc-rating-btn { width: 44px; height: 44px; } }
   </style>
 </head>
 <body>
@@ -832,6 +844,7 @@
         <div class="modal-detail-grid" id="modalDetails"></div>
         <div id="modalRating"></div>
         <p class="modal-note" id="modalNote"></p>
+        <div class="desc-rating" id="descRatingRow" style="display:none"></div>
       </div>
 
       <!-- Edit mode -->
@@ -1276,7 +1289,7 @@
         rating: r.rating ?? null, eloScore: r.elo_score ?? 1500,
         tier: r.tier || null, likes: r.likes || 0,
         locationSource: r.location_source || 'ai',
-        pinned: !!r.pinned, verified: !!r.verified, firstConfidence: r.ai_confidence ?? null,
+        pinned: !!r.pinned, descRating: r.description_rating || null, verified: !!r.verified, firstConfidence: r.ai_confidence ?? null,
         addedBy: r.added_by || null, editedBy: r.edited_by || null, verifiedBy: r.verified_by || null,
         aiData: {
           paintingName: r.painting_name||'', artist: r.artist||'',
@@ -1414,6 +1427,7 @@
       p.verifiedBy?`verified by ${p.verifiedBy}`:''
     ].filter(Boolean).join(' · ');
     document.getElementById('modalNote').textContent=noteText+(who?`\n${who}`:'');
+    renderDescRating(p);
     const r=p.rating;
     const scoreBit=r!=null?`<span class="modal-rating-value">${r.toFixed(1)}</span>`:`<span class="modal-rating-value unrated">Not rated</span>`;
     document.getElementById('modalRating').innerHTML=`
@@ -1447,6 +1461,26 @@
 
   // Feature (pin) a photo: it becomes the featured card in its group on the gallery page.
   // Only one photo per location + style + artist group can be featured at a time.
+  // AI description quality: small happy / neutral / sad row (team members only)
+  const DESC_RATINGS=[['good','😊','Good'],['ok','😐','OK'],['bad','🙁','Bad']];
+  function renderDescRating(p) {
+    const el=document.getElementById('descRatingRow'); if(!el) return;
+    if(!adminToken||!p){ el.style.display='none'; return; }
+    el.style.display='';
+    el.innerHTML=`<span class="desc-rating-label">How good is the AI description?</span>
+      <span class="desc-rating-btns" role="group" aria-label="Rate the AI description">${DESC_RATINGS.map(([k,face,label])=>
+        `<button type="button" class="desc-rating-btn${p.descRating===k?' selected '+k:''}" title="${label}" aria-label="${label}" aria-pressed="${p.descRating===k}" onclick="setDescRating('${p.id}','${k}')">${face}</button>`).join('')}</span>`;
+  }
+  async function setDescRating(id, rating) {
+    const p=photos.find(x=>x.id===id); if(!p||!adminToken) return;
+    const prev=p.descRating||null, next=prev===rating?null:rating;
+    p.descRating=next; renderDescRating(p);
+    try {
+      const res=await fetch(`${SERVER_URL}/api/photos/${encodeURIComponent(id)}/description-rating`,{ method:'PATCH', headers:authHeaders(), body:JSON.stringify({rating:next}) });
+      if(!res.ok) throw new Error(`HTTP ${res.status}`);
+    } catch(err){ p.descRating=prev; renderDescRating(p); MobileUX.toast('Could not save the rating — try again'); }
+  }
+
   async function pinPhoto(id, shouldPin) {
     const photo=photos.find(p=>p.id===id); if(!photo||!adminToken) return;
     const prev=new Map(photos.map(p=>[p.id,!!p.pinned]));

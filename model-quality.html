@@ -356,6 +356,18 @@ function splitBars(rows, { labelW } = {}) {
   return `<div class="q-fill">${body}</div>
     <div class="mq-legend-inline"><span><i style="background:${KEEP_COLOR}"></i>Unchanged</span><span><i style="background:${CHANGE_COLOR}"></i>Corrected</span></div>`;
 }
+// AI description quality: each bar is 100% of the rated photos, split good / OK / bad
+const DQ = [['good', 'Good', '#1b6e3c'], ['ok', 'OK', '#e0b44c'], ['bad', 'Bad', '#c0392b']];
+function descBars(rows, { labelW }) {
+  const body = rows.map(r => {
+    const seg = DQ.map(([k, label, color]) => r[k] ? `<div style="width:${r[k] / r.n * 100}%;background:${color};border-radius:0" title="${escHtml(label)}: ${r[k]} of ${r.n} rated"></div>` : '').join('');
+    return `<div class="quality-row" style="grid-template-columns:${labelW}px minmax(0,1fr) 118px"><span style="overflow:visible;text-overflow:clip">${escHtml(r.label)}</span>
+      <div class="quality-bar" style="display:flex">${seg}</div>
+      <b>${pct(r.good / r.n)} good (${r.n})</b></div>`;
+  }).join('');
+  return `<div class="q-fill">${body}</div>
+    <div class="mq-legend-inline">${DQ.map(([, label, color]) => `<span><i style="background:${color}"></i>${label}</span>`).join('')}</div>`;
+}
 // One row per field: a stacked bar plus a count in every column.
 // cols: [{label, key, color?}] — a row's value for a column is row.vals[key]; bar segments use cols that have a color.
 function fieldTable(rows, cols, { total } = {}) {
@@ -579,6 +591,17 @@ function render(q, { publicView = false } = {}) {
   const verCard = card('Fully correct by prompt version', vr.length ? splitBars(vr, { labelW: 150 }) : empty,
     vr.length ? 'Share of verified photos that were fully correct (artist, style, period and location all kept), by the prompt version that produced the first answer. Verified photos in brackets' : '');
 
+  // AI description quality (explicit ratings, unedited descriptions only)
+  const dqs = q.descriptionQuality || {};
+  const dqConfRows = [['low', 'Low (<55%)'], ['mid', 'Medium (55–79%)'], ['high', 'High (80%+)']]
+    .map(([k, label]) => ({ label, ...((dqs.byConfidence || {})[k] || {}) })).filter(r => r.n);
+  const dqVerRows = (dqs.byVersion || []).map(v => ({ ...v, label: versionLabel(v.version) })).filter(r => r.n);
+  const dqEmpty = '<p class="quality-note">No ratings yet. Rate a description with the faces in a photo’s window.</p>';
+  const dqConfCard = card('AI description quality by first AI confidence score', dqConfRows.length ? descBars(dqConfRows, { labelW: 128 }) : dqEmpty,
+    dqConfRows.length ? 'Share of rated photos whose AI description was rated good, OK or bad, grouped by the first confidence score the AI gave each photo. Rated photos in brackets' : '');
+  const dqVerCard = card('AI description quality by prompt version', dqVerRows.length ? descBars(dqVerRows, { labelW: 150 }) : dqEmpty,
+    dqVerRows.length ? 'Share of rated photos whose AI description was rated good, OK or bad, by the prompt version that wrote it. Rated photos in brackets' : '');
+
   // ── 5. How was this reviewed? ──
   const people = peopleRows(q.byUser || []);
   const whoCard = card('Verified photos by ' + (publicView ? 'reviewer' : 'person'), people.length ? peopleChart(people) : empty,
@@ -588,13 +611,14 @@ function render(q, { publicView = false } = {}) {
     ${section(1, 'How many artworks have been reviewed?', 'Numbers are only as good as the sample behind them', progressCard)}
     ${section(2, 'How accurate is the model?', 'Share of verified photos where the AI’s answer was kept', `<div class="mq-grid2">${accField}${accLoc}</div>`)}
     ${section(3, 'What needs to be edited?', 'Which fields get edited, and what kind of edit it is', editsCard)}
-    ${section(4, 'How can we improve the model?', 'Does the AI’s confidence match reality, and did prompt changes help?', `<div class="mq-grid2">${confCard}${verCard}</div>`)}
+    ${section(4, 'How can we improve the model?', 'Does the AI’s confidence match reality, and did prompt changes help?', `<div class="mq-grid2">${confCard}${verCard}</div><div class="mq-grid2" style="margin-top:14px">${dqConfCard}${dqVerCard}</div>`)}
     ${section(5, 'How was this reviewed?', 'Who verified the photos, and how often they changed the AI’s answer', whoCard)}
     ${recon}
     <p class="mq-foot">Based on <b>${q.verified}</b> verified photos${legacy ? `, including ${legacy} edited before tracking began (their values at that point count as the original, so accuracy may read slightly high)` : ''}.
       Aim for 100+ for reliable numbers. “Fully correct” and “Unchanged” mean the AI’s artist, style, period and location were all kept; titles are shown in the per-field table only, because many works have no catalog title the AI can recognize.
       Answers are compared ignoring capitalization, accents and punctuation, so a change that only fixes those still counts as an edit but not as a correction.
       Confidence charts use the AI’s <b>first</b> confidence score, which “Re-analyze with AI” never changes. Edit counts are individual field changes, so they differ from the photo counts above.<br>
+      AI description quality is a new feature that requires users to explicitly rate the description quality, and may not align with the verified counts, which track edits. It only counts rated photos whose description is still the AI’s original text.<br>
       ${publicView ? '' : 'To score a new prompt against your held-out photos, run <code>node eval.js</code>.'}</p>`;
 }
 

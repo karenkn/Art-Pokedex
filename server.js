@@ -144,6 +144,12 @@ pool.query(`ALTER TABLE photos ADD COLUMN IF NOT EXISTS added_by TEXT`)
   .then(() => pool.query(`ALTER TABLE photos ADD COLUMN IF NOT EXISTS verified_by TEXT`))
   .catch(err => console.error('Attribution columns error:', err.message));
 
+// Quality rating of the AI-written description: 'good' | 'ok' | 'bad' (NULL = not rated). Set explicitly by a team member.
+pool.query(`ALTER TABLE photos ADD COLUMN IF NOT EXISTS description_rating TEXT`)
+  .then(() => pool.query(`ALTER TABLE photos ADD COLUMN IF NOT EXISTS description_rated_by TEXT`))
+  .then(() => pool.query(`ALTER TABLE photos ADD COLUMN IF NOT EXISTS description_rated_at TIMESTAMPTZ`))
+  .catch(err => console.error('Description rating columns error:', err.message));
+
 // Corrections log — one row per field the admin changed (ai_value → human_value)
 pool.query(`
   CREATE TABLE IF NOT EXISTS corrections (
@@ -582,6 +588,24 @@ app.delete('/api/photos/:id/like', likeLimit, async (req, res) => {
 // Pinning a photo marks it as the featured card in its group.
 // When pinning, any other photo in the same group (same location+style+artist)
 // is automatically unpinned so only one pin exists per group.
+// ── PATCH /api/photos/:id/description-rating — team: rate the AI description good / ok / bad (null clears) ──
+app.patch('/api/photos/:id/description-rating', authenticate, async (req, res) => {
+  const rating = req.body ? req.body.rating : undefined;
+  if (rating !== null && !['good', 'ok', 'bad'].includes(rating)) {
+    return res.status(400).json({ error: "rating must be 'good', 'ok', 'bad' or null." });
+  }
+  try {
+    const r = await pool.query(
+      `UPDATE photos SET description_rating = $1, description_rated_by = $2, description_rated_at = NOW() WHERE id = $3`,
+      [rating, req.user.name, req.params.id]);
+    if (!r.rowCount) return res.status(404).json({ error: 'Photo not found.' });
+    res.json({ ok: true, rating });
+  } catch (err) {
+    console.error('Description rating error:', err.message);
+    res.status(500).json({ error: 'Could not save the rating.' });
+  }
+});
+
 app.patch('/api/photos/:id/pin', authenticate, async (req, res) => {
   try {
     const { pinned } = req.body;
@@ -1044,7 +1068,7 @@ app.get('/api/photos', async (req, res) => {
               confidence, description, artist_hint, manually_edited, location_source,
               gps_lat, gps_lng, ai_model, likes, pinned, user_submitted, rating,
               elo_score, tier, created_at, verified, verified_at, prompt_version,
-              added_by, edited_by, edited_at, verified_by, ai_confidence,
+              added_by, edited_by, edited_at, verified_by, ai_confidence, description_rating,
               (thumbnail IS NOT NULL AND thumbnail <> '') AS has_image,
               (thumb_small IS NOT NULL)                   AS has_small,
               COALESCE(length(thumbnail), 0)              AS img_v
@@ -1053,7 +1077,7 @@ app.get('/api/photos', async (req, res) => {
     );
     // Who added/edited/verified a photo is only shown to logged-in team members
     if (!hasValidToken(req)) {
-      for (const r of result.rows) { delete r.added_by; delete r.edited_by; delete r.edited_at; delete r.verified_by; }
+      for (const r of result.rows) { delete r.added_by; delete r.edited_by; delete r.edited_at; delete r.verified_by; delete r.description_rating; }
     }
     res.json(result.rows);
   } catch (err) {
@@ -1387,6 +1411,31 @@ async function buildQuality() {
       `SELECT COUNT(DISTINCT photo_id)::int AS n FROM corrections
         WHERE source = 'normalize' AND field = ANY($1) AND ai_value IS DISTINCT FROM human_value`, [QUALITY_FIELDS])).rows[0];
     if (norm && norm.n) person('__normalize').corrected = norm.n;
+    // AI description quality: only photos whose description is still the AI's original text (an edited
+    // description can't be judged as the AI's work). Rated explicitly by team members, so it won't tie to the
+    // verified counts above.
+    const dq = { total: { n: 0, good: 0, ok: 0, bad: 0 }, byConfidence: { low: {}, mid: {}, high: {} }, byVersion: {} };
+    const blank = () => ({ n: 0, good: 0, ok: 0, bad: 0 });
+    for (const k of Object.keys(dq.byConfidence)) dq.byConfidence[k] = blank();
+    const dqRows = (await pool.query(
+      `SELECT description_rating AS r, ai_confidence, confidence, prompt_version
+         FROM photos
+        WHERE description_rating IS NOT NULL AND NOT COALESCE(user_submitted, FALSE)
+          AND ai_original IS NOT NULL AND ai_original->>'description' IS NOT NULL
+          AND ai_original->>'description' = COALESCE(description, '')`)).rows;
+    for (const r of dqRows) {
+      if (!['good', 'ok', 'bad'].includes(r.r)) continue;
+      const cv = typeof r.ai_confidence === 'number' ? r.ai_confidence : (typeof r.confidence === 'number' ? r.confidence : null);
+      const buckets = [dq.total];
+      if (cv != null) buckets.push(cv >= 80 ? dq.byConfidence.high : cv >= 55 ? dq.byConfidence.mid : dq.byConfidence.low);
+      const vk = (!r.prompt_version || r.prompt_version === 'unknown') ? 'v1' : r.prompt_version;
+      buckets.push(dq.byVersion[vk] = dq.byVersion[vk] || { version: vk, ...blank() });
+      for (const b of buckets) { b.n++; b[r.r]++; }
+    }
+    const descriptionQuality = {
+      total: dq.total, byConfidence: dq.byConfidence,
+      byVersion: Object.values(dq.byVersion).sort((x, y) => String(x.version).localeCompare(String(y.version), undefined, { numeric: true }))
+    };
     const roles = {};
     (await pool.query('SELECT username, role FROM users')).rows.forEach(u => { roles[u.username] = u.role; });
     roles.admin = 'superadmin';                                  // the main admin login
@@ -1397,7 +1446,7 @@ async function buildQuality() {
 
     return ({
       ...counts, recon, fields, fullyRight,
-      correctionTotal: cor.length, byField, byType, byUser, byLocationType: LOCATION_TYPES.map(k => locTypes[k]), typeByField, confidence: conf, confidenceFallback: confFallback,
+      correctionTotal: cor.length, descriptionQuality, byField, byType, byUser, byLocationType: LOCATION_TYPES.map(k => locTypes[k]), typeByField, confidence: conf, confidenceFallback: confFallback,
       byVersion: Object.values(ver).sort((x, y) => String(x.version).localeCompare(String(y.version), undefined, { numeric: true }))
     });
   } catch (err) {
@@ -1445,6 +1494,14 @@ function publicQuality(q) {
     byLocationType: (q.byLocationType || []).map(l => ({ type: l.type, verified: num(l.verified), unchanged: num(l.unchanged), corrected: num(l.corrected) })),
     confidence: q.confidence || {}, confidenceFallback: num(q.confidenceFallback),
     byVersion: (q.byVersion || []).map(v => ({ version: v.version, photos: num(v.photos), fullyRight: num(v.fullyRight) })),
+    descriptionQuality: (() => {
+      const d = q.descriptionQuality || {}, one = o => ({ n: num(o && o.n), good: num(o && o.good), ok: num(o && o.ok), bad: num(o && o.bad) });
+      return {
+        total: one(d.total),
+        byConfidence: { low: one(d.byConfidence && d.byConfidence.low), mid: one(d.byConfidence && d.byConfidence.mid), high: one(d.byConfidence && d.byConfidence.high) },
+        byVersion: (d.byVersion || []).map(v => ({ version: v.version, ...one(v) }))
+      };
+    })(),
     byUser
   };
 }

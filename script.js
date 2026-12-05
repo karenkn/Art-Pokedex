@@ -731,6 +731,7 @@ async function loadSavedPhotos() {
         fromDB:         true,
         likes:          row.likes || 0,
         pinned:         row.pinned || false,
+        descRating:     row.description_rating || null,
         rating:         row.rating ?? null,
         tier:           row.tier || null,
         eloScore:       row.elo_score ?? 1500,
@@ -2250,6 +2251,7 @@ function refreshModalView(p) {
     p.verifiedBy ? `verified by ${p.verifiedBy}` : ''
   ].filter(Boolean).join(' · ');
   document.getElementById('modalNote').textContent = noteText + (who ? `\n${who}` : '');
+  renderDescRating(p);
 
   // ── Rating section ────────────────────────────────────────────────────────
   // Plain text value — score is set via ELO comparisons on the Top Works page.
@@ -2515,6 +2517,34 @@ function deleteFromModal() {
   closeModal();
   deletePhoto(id);
 }
+// ── AI description quality: a small happy / neutral / sad row in the photo window (team members only) ──
+const DESC_RATINGS = [['good', '😊', 'Good'], ['ok', '😐', 'OK'], ['bad', '🙁', 'Bad']];
+function renderDescRating(p) {
+  const el = document.getElementById('descRatingRow');
+  if (!el) return;
+  if (!adminToken || !p || p.status !== 'done') { el.style.display = 'none'; return; }
+  el.style.display = '';
+  el.innerHTML = `<span class="desc-rating-label">How good is the AI description?</span>
+    <span class="desc-rating-btns" role="group" aria-label="Rate the AI description">${DESC_RATINGS.map(([k, face, label]) =>
+      `<button type="button" class="desc-rating-btn${p.descRating === k ? ' selected ' + k : ''}" title="${label}" aria-label="${label}" aria-pressed="${p.descRating === k}" onclick="setDescRating('${p.id}', '${k}')">${face}</button>`).join('')}</span>`;
+}
+async function setDescRating(id, rating) {
+  const p = photos.find(x => x.id === id);
+  if (!p || !adminToken) return;
+  const prev = p.descRating || null;
+  const next = prev === rating ? null : rating;          // tap the selected face again to clear it
+  p.descRating = next; renderDescRating(p);
+  try {
+    const res = await fetch(`${serverUrl}/api/photos/${encodeURIComponent(id)}/description-rating`, {
+      method: 'PATCH', headers: authHeaders(), body: JSON.stringify({ rating: next })
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  } catch (err) {
+    p.descRating = prev; renderDescRating(p);
+    MobileUX.toast('Could not save the rating — try again');
+  }
+}
+
 async function pinPhoto(id, shouldPin) {
   const photo = photos.find(p => p.id === id);
   if (!photo || !adminToken) return;
