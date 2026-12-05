@@ -243,7 +243,7 @@
 <main class="mq-wrap">
   <h1>Model Quality</h1>
   <p class="mq-lead">How often the AI’s answers hold up once they have been reviewed. Every verified photo is compared with what the AI first answered, so the numbers get more reliable as more photos are verified. Accuracy is the share of verified photos where the AI’s artist, style, period and location were all kept.</p>
-  <div id="mqTools" style="display:none;margin:0 0 14px"><button class="login-cancel-btn" id="mqDownload" onclick="downloadCorrections()">⬇ Download corrections (CSV)</button></div>
+  <div id="mqTools" style="display:none;margin:0 0 14px"><button class="login-cancel-btn" id="mqDownload" onclick="downloadCorrections()">⬇ Download corrections and feedback (CSV)</button></div>
   <div id="mqRoot"></div>
 </main>
 
@@ -424,7 +424,7 @@ async function downloadCorrections() {
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const url = URL.createObjectURL(await res.blob());
     const a = document.createElement('a');
-    a.href = url; a.download = `corrections-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.href = url; a.download = `corrections-and-feedback-${new Date().toISOString().slice(0, 10)}.csv`;
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   } catch (err) { alert('Could not download: ' + err.message); }

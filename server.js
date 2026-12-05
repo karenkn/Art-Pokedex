@@ -1303,21 +1303,49 @@ function csvCell(v) {
 }
 app.get('/api/corrections.csv', authenticate, async (_req, res) => {
   try {
+    const iso = v => v instanceof Date ? v.toISOString() : v;
     const { rows } = await pool.query(
       `SELECT c.created_at, c.photo_id, p.painting_name, p.location AS current_location, c.field,
               c.ai_value, c.human_value, c.source, c.user_name, c.model, c.prompt_version,
-              p.ai_confidence AS first_ai_confidence, COALESCE(p.verified, FALSE) AS photo_verified
+              p.ai_confidence AS first_ai_confidence, COALESCE(p.verified, FALSE) AS photo_verified,
+              p.description_rating, p.description_rated_by, p.description_rated_at
          FROM corrections c LEFT JOIN photos p ON p.id = c.photo_id
         ORDER BY c.created_at DESC, c.id DESC`);
+    // Feedback rows: every photo with an AI description rating, one row per tracked field (AI answer vs. current value)
+    const rated = (await pool.query(
+      `SELECT id, painting_name, artist, location, country, style, medium, period, description, artist_hint,
+              ai_original, ai_model, prompt_version, ai_confidence, COALESCE(verified, FALSE) AS verified,
+              description_rating, description_rated_by, description_rated_at
+         FROM photos WHERE description_rating IS NOT NULL AND NOT COALESCE(user_submitted, FALSE)
+        ORDER BY description_rated_at DESC NULLS LAST`)).rows;
+    const cur = { paintingName: 'painting_name', artist: 'artist', location: 'location', country: 'country', style: 'style',
+                  medium: 'medium', period: 'period', description: 'description', artistHint: 'artist_hint' };
+    const fb = [];
+    for (const p of rated) {
+      const orig = p.ai_original || {};
+      for (const f of TRACKED_FIELDS) {
+        const ai = orig[f] !== undefined ? orig[f] : null;
+        fb.push({
+          created_at: p.description_rated_at, photo_id: p.id, painting_name: p.painting_name, current_location: p.location,
+          field: f, ai_value: ai, human_value: p[cur[f]] || '',
+          source: 'rating', user_name: p.description_rated_by, model: p.ai_model, prompt_version: p.prompt_version,
+          first_ai_confidence: p.ai_confidence, photo_verified: p.verified,
+          description_rating: p.description_rating, description_rated_by: p.description_rated_by, description_rated_at: p.description_rated_at,
+          row_type: 'rated photo (current vs AI)'
+        });
+      }
+    }
+    const all = rows.map(r => ({ ...r, row_type: 'correction' })).concat(fb);
     const cols = ['created_at','photo_id','painting_name','current_location','field','ai_value','human_value',
-                  'source','user_name','model','prompt_version','first_ai_confidence','photo_verified'];
-    const csv = [cols.join(',')].concat(rows.map(r => cols.map(k => csvCell(r[k] instanceof Date ? r[k].toISOString() : r[k])).join(','))).join('\r\n');
+                  'source','user_name','model','prompt_version','first_ai_confidence','photo_verified',
+                  'description_rating','description_rated_by','description_rated_at','row_type'];
+    const csv = [cols.join(',')].concat(all.map(r => cols.map(k => csvCell(iso(r[k]))).join(','))).join('\r\n');
     res.setHeader('Content-Type', 'text/csv; charset=utf-8');
-    res.setHeader('Content-Disposition', 'attachment; filename="corrections.csv"');
+    res.setHeader('Content-Disposition', 'attachment; filename="corrections-and-feedback.csv"');
     res.send('\ufeff' + csv);
   } catch (err) {
     console.error('corrections.csv error:', err.message);
-    res.status(500).json({ error: 'Could not export corrections' });
+    res.status(500).json({ error: 'Could not export corrections and feedback' });
   }
 });
 
