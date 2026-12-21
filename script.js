@@ -91,6 +91,7 @@ async function submitLogin() {
     try { localStorage.setItem('adminToken', adminToken); } catch (_) {}
     closeLoginModal();
     updateAdminUI();
+    refreshTeamFields();
   } catch (err) {
     errEl.textContent   = 'Could not reach server. Check your server URL.';
     errEl.style.display = 'block';
@@ -706,9 +707,28 @@ function deletePhoto(id) {
 // ─────────────────────────────────────────────────────────────────────────────
 // Database — load, save, update, delete
 // ─────────────────────────────────────────────────────────────────────────────
+// After logging in, pull the team-only fields (description rating, added/edited/verified by) for photos already on screen
+async function refreshTeamFields() {
+  if (!adminToken) return;
+  try {
+    const res  = await fetch(`${serverUrl}/api/photos`, { headers: { Authorization: `Bearer ${adminToken}` } });
+    const rows = await res.json();
+    if (!Array.isArray(rows)) return;
+    rows.forEach(row => {
+      const p = photos.find(x => String(x.id) === String(row.id));
+      if (!p) return;
+      p.descRating = row.description_rating || null;
+      p.addedBy = row.added_by || null; p.editedBy = row.edited_by || null; p.verifiedBy = row.verified_by || null;
+    });
+    const open = activeModalId && photos.find(x => x.id === activeModalId);
+    if (open) refreshModalView(open);
+  } catch (_) {}
+}
+
 async function loadSavedPhotos() {
   try {
-    const res  = await fetch(`${serverUrl}/api/photos`);
+    // Send the login token (when there is one) so team-only fields — ratings, who added/edited/verified — come back too
+    const res  = await fetch(`${serverUrl}/api/photos`, adminToken ? { headers: { Authorization: `Bearer ${adminToken}` } } : undefined);
     const rows = await res.json();
     if (!Array.isArray(rows)) return;
 

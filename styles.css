@@ -508,7 +508,7 @@
     /* ── Modal (lightbox) — Gallery Noir style ── */
     .modal-bg {
       display: none; position: fixed; inset: 0;
-      background: rgba(0,0,0,0.82); z-index: 100;
+      background: rgba(0,0,0,0.82); z-index: 8000;
       align-items: center; justify-content: center;
     }
     .modal-bg.open { display: flex; }
@@ -564,7 +564,10 @@
       font-size: clamp(18px, 3vw, 22px); font-weight: 400; margin-bottom: 6px; color: #1a1a1a;
     }
     .modal-tags  { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 14px; }
-    .modal-tags .tag { font-size: 11px; }
+    .tag { font-size: 12px; padding: 3px 10px; border-radius: 20px; font-weight: 500; }
+    .tag.location { background: #f0f7ff; color: #1a6fa6; }
+    .tag.style    { background: #fff5f0; color: #e05c2e; }
+    .tag.medium   { background: #f4f0fb; color: #7c4dbd; }
     .modal-desc  { font-size: 14px; color: #555; line-height: 1.7; margin-bottom: 12px; }
     .modal-artist-hint { font-size: 12px; color: #888; line-height: 1.6; margin-bottom: 18px; font-style: italic; }
     .modal-artist-header { margin-top: 20px; color: #aaa; }
@@ -572,7 +575,7 @@
       font-size: 10px; text-transform: uppercase; letter-spacing: 1px; color: #bbb; margin-bottom: 10px;
     }
     .modal-note { font-size: 10px; color: #c4bfba; line-height: 1.5; margin: 10px 0 14px; }
-    .modal-detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .modal-detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
     .modal-detail { background: #f7f4f0; border: 1px solid #ece8e2; padding: 11px 14px; }
     .modal-detail label { font-size: 10px; color: #aaa; text-transform: uppercase; letter-spacing: 0.5px; display: block; margin-bottom: 3px; }
     .modal-detail span  { font-weight: 600; color: #1a1a1a; font-size: 13px; }
@@ -1287,7 +1290,6 @@ body.select-mode .photo-card.selected {
   .modal-body { padding: 18px 16px; }
   .modal-action-bar { margin: 14px -16px -18px; padding-left: 16px; padding-right: 16px; }
   .modal-img-wrap img { max-height: 200px; }
-  .modal-title { font-size: 19px; }
   .location-header { flex-wrap: wrap; row-gap: 2px; }
   #mapTop { min-height: 420px; }
 }
@@ -1314,7 +1316,7 @@ body.select-mode .photo-card.selected {
     background: #0d0d0d; min-height: 0;
   }
   .modal-img-wrap img { width: 100%; height: 100%; max-height: none; object-fit: contain; }
-  .modal-body { flex: 1 1 40%; min-width: 0; padding: 30px 34px 28px; }
+  .modal-body { flex: 1 1 54%; min-width: 0; padding: 30px 34px 28px; }
 
   /* Action bar: flat row under the tags */
   .modal-action-bar {

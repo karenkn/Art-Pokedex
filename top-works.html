@@ -1221,6 +1221,7 @@
       try { localStorage.setItem('adminToken', adminToken); } catch(_) {}
       closeLoginModal();
       updateAdminUI();
+      refreshTeamFields();
     } catch { errEl.textContent = 'Could not reach server.'; errEl.style.display='block'; }
   }
 
@@ -1276,9 +1277,21 @@
   }
 
   // ── Data ─────────────────────────────────────────────────────────────────────
+  // After logging in, pull the team-only fields for photos already on screen
+  async function refreshTeamFields() {
+    if (!adminToken) return;
+    try {
+      const res=await fetch(`${SERVER_URL}/api/photos`,{ headers:{ Authorization:`Bearer ${adminToken}` } });
+      const rows=await res.json(); if(!Array.isArray(rows)) return;
+      rows.forEach(row=>{ const p=photos.find(x=>String(x.id)===String(row.id)); if(!p) return;
+        p.descRating=row.description_rating||null; p.addedBy=row.added_by||null; p.editedBy=row.edited_by||null; p.verifiedBy=row.verified_by||null; });
+      const open=activeId&&photos.find(x=>x.id===activeId); if(open) renderModal(open);
+    } catch(_) {}
+  }
   async function loadPhotos() {
     try {
-      const res  = await fetch(`${SERVER_URL}/api/photos`);
+      // Send the login token (when there is one) so team-only fields — ratings, who added/edited/verified — come back too
+      const res  = await fetch(`${SERVER_URL}/api/photos`, adminToken ? { headers: { Authorization: `Bearer ${adminToken}` } } : undefined);
       const rows = await res.json();
       if (!Array.isArray(rows)) return;
       photos = rows.filter(r=>r.id&&r.has_image).map(r => ({
