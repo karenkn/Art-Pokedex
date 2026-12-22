@@ -221,6 +221,9 @@ pool.query(`
     updated_at   TIMESTAMPTZ DEFAULT NOW()
   )
 `).catch(err => console.error('Posts table init error:', err.message));
+// Manual ordering set by admins (lower = earlier). NULL = never reordered → falls back to newest first.
+pool.query(`ALTER TABLE posts ADD COLUMN IF NOT EXISTS sort_order INTEGER`)
+  .catch(err => console.error('Posts sort_order init error:', err.message));
 
 // ── Auth helpers ──────────────────────────────────────────────────────────────
 const JWT_SECRET = process.env.JWT_SECRET;
@@ -1573,7 +1576,7 @@ app.delete('/api/photos', authenticate, requireSuper, async (_req, res) => {
 app.get('/api/posts', async (_req, res) => {
   try {
     const result = await pool.query(
-      'SELECT id, title, slug, excerpt, published, created_at, updated_at FROM posts WHERE published = TRUE ORDER BY created_at DESC'
+      'SELECT id, title, slug, excerpt, published, created_at, updated_at FROM posts WHERE published = TRUE ORDER BY sort_order ASC NULLS LAST, created_at DESC'
     );
     res.json(result.rows);
   } catch (err) {
@@ -1586,11 +1589,32 @@ app.get('/api/posts', async (_req, res) => {
 app.get('/api/posts/all', authenticate, async (_req, res) => {
   try {
     const result = await pool.query(
-      'SELECT id, title, slug, excerpt, published, created_at, updated_at FROM posts ORDER BY created_at DESC'
+      'SELECT id, title, slug, excerpt, published, created_at, updated_at FROM posts ORDER BY sort_order ASC NULLS LAST, created_at DESC'
     );
     res.json(result.rows);
   } catch (err) {
     console.error('Load all posts error:', err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// ── PUT /api/posts/reorder — admin only: save a manual post order ─────────────
+// Body: { ids: [postId, ...] } — the full list in the desired order. Must be declared before /api/posts/:id.
+app.put('/api/posts/reorder', authenticate, async (req, res) => {
+  const ids = req.body && req.body.ids;
+  if (!Array.isArray(ids) || !ids.length || ids.some(i => typeof i !== 'string') || new Set(ids).size !== ids.length) {
+    return res.status(400).json({ error: 'ids must be a non-empty array of unique post ids.' });
+  }
+  try {
+    await pool.query(
+      `UPDATE posts SET sort_order = o.ord
+       FROM unnest($1::text[]) WITH ORDINALITY AS o(id, ord)
+       WHERE posts.id = o.id`,
+      [ids]
+    );
+    res.json({ ok: true });
+  } catch (err) {
+    console.error('Reorder posts error:', err.message);
     res.status(500).json({ error: err.message });
   }
 });
