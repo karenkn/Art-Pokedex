@@ -135,6 +135,22 @@
     }
     .new-post-btn:hover { background: #8f0101; }
 
+    .new-post-btn.reorder-btn { background: #fff; color: #111; border: 1.5px solid #111; }
+    .new-post-btn.reorder-btn:hover, .new-post-btn.reorder-btn.active { background: #8f0101; border-color: #8f0101; color: #fff; }
+    .reorder-hint { font-size: 12px; color: #888; align-self: center; }
+    .post-card.reordering { cursor: grab; padding-left: 64px; }
+    .post-card.reordering:hover { transform: none; }
+    .post-card.dragging { opacity: 0.4; }
+    .post-card.drop-before { box-shadow: 0 -3px 0 #8f0101; }
+    .post-card.drop-after  { box-shadow: 0 3px 0 #8f0101; }
+    .reorder-controls { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; gap: 4px; align-items: center; }
+    .reorder-controls button {
+      width: 28px; height: 24px; border: 1.5px solid #ccc; background: #fff; color: #333;
+      border-radius: 3px; cursor: pointer; font-size: 11px; line-height: 1; padding: 0;
+    }
+    .reorder-controls button:hover:not(:disabled) { border-color: #8f0101; color: #8f0101; }
+    .reorder-controls button:disabled { opacity: 0.3; cursor: default; }
+
     .post-card {
       background: #fff; border: 1px solid #e4dfd8;
       padding: 22px 24px; margin-bottom: 14px;
@@ -260,6 +276,14 @@
       margin-bottom: 16px; color: #1a1a1a; background: #fff;
     }
     .editor-title-input:focus { border-color: #8f0101; }
+    .editor-subtitle-input {
+      width: 100%; padding: 10px 14px; font-family: inherit; font-size: 13px; line-height: 1.6;
+      border: 1px solid #c8c2b8; border-radius: 0; outline: none; resize: vertical;
+      margin-bottom: 4px; color: #888; background: #fff;
+    }
+    .editor-subtitle-input:focus { border-color: #8f0101; }
+    .editor-subtitle-input::placeholder { color: #c8c2b8; }
+    .subtitle-hint { font-size: 11px; color: #aaa; margin-bottom: 16px; }
     .editor-title-input::placeholder { color: #c8c2b8; }
 
     /* Quill overrides — Gallery Noir tints */
@@ -449,6 +473,8 @@
     </div>
     <div class="admin-toolbar" id="adminToolbar">
       <button class="new-post-btn" onclick="openNewPost()">✏️ Write New Post</button>
+      <button class="new-post-btn reorder-btn" id="reorderBtn" onclick="toggleReorder()">↕ Reorder Posts</button>
+      <span class="reorder-hint" id="reorderHint" style="display:none">Drag posts or use the arrows. Changes save automatically.</span>
     </div>
     <div id="postList">
       <div class="loading-msg">Loading posts…</div>
@@ -481,6 +507,8 @@
     </div>
 
     <input type="text" class="editor-title-input" id="postTitleInput" placeholder="Post title…" />
+    <textarea class="editor-subtitle-input" id="postSubtitleInput" rows="2" maxlength="300" placeholder="Subtitle: the gray text shown under the title on the post list (optional)…"></textarea>
+    <div class="subtitle-hint">Leave blank to use the first 200 characters of the post.</div>
 
     <!-- Quill editor mounts here -->
     <div id="quillEditor"></div>
@@ -509,6 +537,8 @@ let editingPostId = null;
 let currentPostId = null;
 let isPublished   = true;
 let quill         = null;
+let reordering    = false;
+let dragId        = null;
 
 function authHeaders(extra) {
   const h = Object.assign({ 'content-type': 'application/json' }, extra || {});
@@ -613,6 +643,7 @@ function updateAdminUI() {
   btn.classList.toggle('logged-in', isAdmin);
   Auth.apply();
   document.getElementById('adminToolbar').classList.toggle('visible', isAdmin);
+  if (!isAdmin && reordering) toggleReorder();
   renderPostList();
 }
 
@@ -643,8 +674,16 @@ function renderPostList() {
   container.innerHTML = posts.map(post => {
     const date    = formatDate(post.created_at);
     const isDraft = !post.published;
-    return `<div class="post-card${isDraft ? ' draft' : ''}" onclick="openPost('${post.id}')">
-      ${adminToken ? `<div class="post-admin-actions visible">
+    const idx = posts.indexOf(post);
+    const reorderAttrs = reordering
+      ? ` draggable="true" data-id="${post.id}" ondragstart="onDragStart(event,'${post.id}')" ondragover="onDragOver(event,'${post.id}')" ondragleave="onDragLeave(event)" ondrop="onDrop(event,'${post.id}')" ondragend="onDragEnd()"`
+      : '';
+    return `<div class="post-card${isDraft ? ' draft' : ''}${reordering ? ' reordering' : ''}"${reorderAttrs} onclick="${reordering ? '' : `openPost('${post.id}')`}">
+      ${reordering ? `<div class="reorder-controls">
+        <button title="Move up" ${idx === 0 ? 'disabled' : ''} onclick="event.stopPropagation();movePost('${post.id}',-1)">▲</button>
+        <button title="Move down" ${idx === posts.length - 1 ? 'disabled' : ''} onclick="event.stopPropagation();movePost('${post.id}',1)">▼</button>
+      </div>` : ''}
+      ${adminToken && !reordering ? `<div class="post-admin-actions visible">
         <button class="post-edit-btn"   onclick="event.stopPropagation();openEditor('${post.id}')">✏️ Edit</button>
         ${Auth.isSuper() ? `<button class="post-delete-btn" onclick="event.stopPropagation();deletePost('${post.id}')">🗑 Delete</button>` : ''}
       </div>` : ''}
@@ -654,6 +693,72 @@ function renderPostList() {
       <div class="post-card-read">Read more →</div>
     </div>`;
   }).join('');
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Reorder posts (admin)
+// ─────────────────────────────────────────────────────────────────────────────
+function toggleReorder() {
+  reordering = !reordering;
+  const btn = document.getElementById('reorderBtn');
+  btn.classList.toggle('active', reordering);
+  btn.textContent = reordering ? '✓ Done Reordering' : '↕ Reorder Posts';
+  document.getElementById('reorderHint').style.display = reordering ? '' : 'none';
+  renderPostList();
+}
+
+function movePost(id, delta) {
+  const from = posts.findIndex(p => p.id === id);
+  placePost(from, from + delta);
+}
+
+function placePost(from, to) {
+  if (from < 0 || to < 0 || to >= posts.length || from === to) return;
+  const previous = posts.slice();
+  const [moved] = posts.splice(from, 1);
+  posts.splice(to, 0, moved);
+  renderPostList();
+  saveOrder(previous);
+}
+
+async function saveOrder(previous) {
+  try {
+    const res = await fetch(`${serverUrl}/api/posts/reorder`, {
+      method: 'PUT', headers: authHeaders({ 'content-type': 'application/json' }),
+      body: JSON.stringify({ ids: posts.map(p => p.id) }),
+    });
+    if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || res.status);
+  } catch (err) {
+    posts = previous;
+    renderPostList();
+    alert('Could not save the new order: ' + err.message);
+  }
+}
+
+function onDragStart(e, id) { dragId = id; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', id); e.currentTarget.classList.add('dragging'); }
+function onDragOver(e, id) {
+  if (!dragId || dragId === id) return;
+  e.preventDefault();
+  const r = e.currentTarget.getBoundingClientRect();
+  const before = e.clientY < r.top + r.height / 2;
+  e.currentTarget.classList.toggle('drop-before', before);
+  e.currentTarget.classList.toggle('drop-after', !before);
+}
+function onDragLeave(e) { e.currentTarget.classList.remove('drop-before', 'drop-after'); }
+function onDrop(e, id) {
+  e.preventDefault();
+  if (!dragId || dragId === id) return onDragEnd();
+  const r = e.currentTarget.getBoundingClientRect();
+  const before = e.clientY < r.top + r.height / 2;
+  const from = posts.findIndex(p => p.id === dragId);
+  let to = posts.findIndex(p => p.id === id) + (before ? 0 : 1);
+  if (from < to) to--;                     // account for the removal shifting later items up
+  onDragEnd();
+  placePost(from, to);
+}
+function onDragEnd() {
+  dragId = null;
+  document.querySelectorAll('.post-card').forEach(c => c.classList.remove('dragging', 'drop-before', 'drop-after'));
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -703,6 +808,7 @@ async function openNewPost() {
   initQuill();
 
   document.getElementById('postTitleInput').value   = '';
+  document.getElementById('postSubtitleInput').value = '';
   document.getElementById('saveStatus').textContent = '';
   document.getElementById('editorHeading').textContent = 'New Post';
   updatePublishToggle();
@@ -724,6 +830,7 @@ async function openEditor(id) {
     initQuill();
 
     document.getElementById('postTitleInput').value   = post.title || '';
+    document.getElementById('postSubtitleInput').value = post.excerpt || '';
     document.getElementById('saveStatus').textContent = '';
     document.getElementById('editorHeading').textContent = 'Edit Post';
     updatePublishToggle();
@@ -765,9 +872,9 @@ async function savePost() {
     return;
   }
 
-  // Derive a plain-text excerpt from Quill's text (strip HTML)
+  // Use the subtitle field if filled in; otherwise derive a plain-text excerpt from Quill's text
   const plainText = quill ? quill.getText().replace(/\s+/g, ' ').trim() : '';
-  const excerpt   = plainText.slice(0, 200);
+  const excerpt   = document.getElementById('postSubtitleInput').value.trim() || plainText.slice(0, 200);
   const slug      = title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
   btn.disabled       = true;
