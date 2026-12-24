@@ -1506,7 +1506,8 @@ async function buildQuality() {
     // AI description quality, from the rating history. `original` = the AI's first text, `regenerated` = Re-analyze output
     // saved unchanged; hand-edited text is left out. Ratings stay counted after the description is later changed.
     const blank = () => ({ n: 0, good: 0, ok: 0, bad: 0 });
-    const dq = { total: blank(), byConfidence: { low: blank(), mid: blank(), high: blank() }, byVersion: {}, byRegenVersion: {} };
+    const bands = () => ({ low: blank(), mid: blank(), high: blank() });
+    const dq = { total: blank(), byConfidence: bands(), byRegenConfidence: bands(), byVersion: {}, byRegenVersion: {} };
     const dqRows = (await pool.query(
       `SELECT d.rating AS r, d.source, d.prompt_version, p.ai_confidence, p.confidence
          FROM description_ratings d JOIN photos p ON p.id = d.photo_id
@@ -1516,16 +1517,15 @@ async function buildQuality() {
       const vk = (!r.prompt_version || r.prompt_version === 'unknown') ? 'v1' : r.prompt_version;
       const versions = r.source === 'original' ? dq.byVersion : dq.byRegenVersion;
       const buckets = [versions[vk] = versions[vk] || { version: vk, ...blank() }];
-      if (r.source === 'original') {
-        buckets.push(dq.total);
-        const cv = typeof r.ai_confidence === 'number' ? r.ai_confidence : (typeof r.confidence === 'number' ? r.confidence : null);
-        if (cv != null) buckets.push(cv >= 80 ? dq.byConfidence.high : cv >= 55 ? dq.byConfidence.mid : dq.byConfidence.low);
-      }
+      if (r.source === 'original') buckets.push(dq.total);
+      const cv = typeof r.ai_confidence === 'number' ? r.ai_confidence : (typeof r.confidence === 'number' ? r.confidence : null);
+      const byConf = r.source === 'original' ? dq.byConfidence : dq.byRegenConfidence;
+      if (cv != null) buckets.push(cv >= 80 ? byConf.high : cv >= 55 ? byConf.mid : byConf.low);
       for (const b of buckets) { b.n++; b[r.r]++; }
     }
     const sorted = o => Object.values(o).sort((x, y) => String(x.version).localeCompare(String(y.version), undefined, { numeric: true }));
     const descriptionQuality = {
-      total: dq.total, byConfidence: dq.byConfidence, byVersion: sorted(dq.byVersion), byRegenVersion: sorted(dq.byRegenVersion)
+      total: dq.total, byConfidence: dq.byConfidence, byRegenConfidence: dq.byRegenConfidence, byVersion: sorted(dq.byVersion), byRegenVersion: sorted(dq.byRegenVersion)
     };
     const roles = {};
     (await pool.query('SELECT username, role FROM users')).rows.forEach(u => { roles[u.username] = u.role; });
@@ -1587,9 +1587,11 @@ function publicQuality(q) {
     byVersion: (q.byVersion || []).map(v => ({ version: v.version, photos: num(v.photos), fullyRight: num(v.fullyRight) })),
     descriptionQuality: (() => {
       const d = q.descriptionQuality || {}, one = o => ({ n: num(o && o.n), good: num(o && o.good), ok: num(o && o.ok), bad: num(o && o.bad) });
+      const bands = b => ({ low: one(b && b.low), mid: one(b && b.mid), high: one(b && b.high) });
       return {
         total: one(d.total),
-        byConfidence: { low: one(d.byConfidence && d.byConfidence.low), mid: one(d.byConfidence && d.byConfidence.mid), high: one(d.byConfidence && d.byConfidence.high) },
+        byConfidence: bands(d.byConfidence),
+        byRegenConfidence: bands(d.byRegenConfidence),
         byVersion: (d.byVersion || []).map(v => ({ version: v.version, ...one(v) })),
         byRegenVersion: (d.byRegenVersion || []).map(v => ({ version: v.version, ...one(v) }))
       };

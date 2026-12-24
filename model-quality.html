@@ -594,17 +594,22 @@ function render(q, { publicView = false } = {}) {
 
   // AI description quality (explicit ratings of AI-written text; hand-edited text is left out)
   const dqs = q.descriptionQuality || {};
-  const dqConfRows = [['low', 'Low (<55%)'], ['mid', 'Medium (55–79%)'], ['high', 'High (80%+)']]
-    .map(([k, label]) => ({ label, ...((dqs.byConfidence || {})[k] || {}) })).filter(r => r.n);
+  const dqBands = by => [['low', 'Low (<55%)'], ['mid', 'Medium (55–79%)'], ['high', 'High (80%+)']]
+    .map(([k, label]) => ({ label, ...((by || {})[k] || {}) })).filter(r => r.n);
+  const dqConfRows = dqBands(dqs.byConfidence);
+  const dqRegenConfRows = dqBands(dqs.byRegenConfidence);
   const dqVerRows = (dqs.byVersion || []).map(v => ({ ...v, label: versionLabel(v.version) })).filter(r => r.n);
   const dqRegenRows = (dqs.byRegenVersion || []).map(v => ({ ...v, label: `Regenerate ${v.version}` })).filter(r => r.n);
   const dqEmpty = '<p class="quality-note">No ratings yet. Rate a description with the faces in a photo’s window.</p>';
+  const dqRegenEmpty = '<p class="quality-note">No ratings yet. Re-analyze a description, save it, then rate it.</p>';
   const dqConfCard = card('AI description quality by first AI confidence score', dqConfRows.length ? descBars(dqConfRows, { labelW: 128 }) : dqEmpty,
     dqConfRows.length ? 'Share of rated photos whose AI description was rated good, OK or bad, grouped by the first confidence score the AI gave each photo. Rated photos in brackets' : '');
   const dqVerCard = card('Original AI description quality by prompt version', dqVerRows.length ? descBars(dqVerRows, { labelW: 150 }) : dqEmpty,
     dqVerRows.length ? 'Share of rated photos whose AI description was rated good, OK or bad, by the prompt version that wrote it. Rated photos in brackets' : '');
-  const dqRegenCard = card('Regenerated AI description quality by prompt version', dqRegenRows.length ? descBars(dqRegenRows, { labelW: 150 }) : '<p class="quality-note">No ratings yet. Re-analyze a description, save it, then rate it.</p>',
-    dqRegenRows.length ? 'Share of rated “Re-analyze with AI” descriptions rated good, OK or bad, by Regenerate prompt version. One photo can count more than once. Rated descriptions in brackets' : '', 'wide');
+  const dqRegenCard = card('Regenerated AI description quality by prompt version', dqRegenRows.length ? descBars(dqRegenRows, { labelW: 150 }) : dqRegenEmpty,
+    dqRegenRows.length ? 'Share of rated “Re-analyze with AI” descriptions rated good, OK or bad, by Regenerate prompt version. One photo can count more than once. Rated descriptions in brackets' : '');
+  const dqRegenConfCard = card('Regenerated AI description quality by first AI confidence score', dqRegenConfRows.length ? descBars(dqRegenConfRows, { labelW: 128 }) : dqRegenEmpty,
+    dqRegenConfRows.length ? 'Share of rated “Re-analyze with AI” descriptions rated good, OK or bad, grouped by the first confidence score the AI gave each photo. One photo can count more than once. Rated descriptions in brackets' : '');
 
   // ── 5. How was this reviewed? ──
   const people = peopleRows(q.byUser || []);
@@ -615,7 +620,7 @@ function render(q, { publicView = false } = {}) {
     ${section(1, 'How many artworks have been reviewed?', 'Numbers are only as good as the sample behind them', progressCard)}
     ${section(2, 'How accurate is the model?', 'Share of verified photos where the AI’s answer was kept', `<div class="mq-grid2">${accField}${accLoc}</div>`)}
     ${section(3, 'What needs to be edited?', 'Which fields get edited, and what kind of edit it is', editsCard)}
-    ${section(4, 'How can we improve the model?', 'Does the AI’s confidence match reality, and did prompt changes help?', `<div class="mq-grid2">${confCard}${verCard}</div><div class="mq-grid2" style="margin-top:14px">${dqConfCard}${dqVerCard}${dqRegenCard}</div>`)}
+    ${section(4, 'How can we improve the model?', 'Does the AI’s confidence match reality, and did prompt changes help?', `<div class="mq-grid2">${confCard}${verCard}</div><div class="mq-grid2" style="margin-top:14px">${dqConfCard}${dqVerCard}${dqRegenConfCard}${dqRegenCard}</div>`)}
     ${section(5, 'How was this reviewed?', 'Who verified the photos, and how often they changed the AI’s answer', whoCard)}
     ${recon}
     <p class="mq-foot">Based on <b>${q.verified}</b> verified photos${legacy ? `, including ${legacy} edited before tracking began (their values at that point count as the original, so accuracy may read slightly high)` : ''}.
