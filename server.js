@@ -150,6 +150,40 @@ pool.query(`ALTER TABLE photos ADD COLUMN IF NOT EXISTS description_rating TEXT`
   .then(() => pool.query(`ALTER TABLE photos ADD COLUMN IF NOT EXISTS description_rated_at TIMESTAMPTZ`))
   .catch(err => console.error('Description rating columns error:', err.message));
 
+// Description rating history — one row per rated description text, so editing or regenerating never erases a rating.
+//   source: 'original' (the AI's first text) | 'regenerated' (Re-analyze, saved unchanged) | 'edited' (typed or tweaked by a person)
+pool.query(`ALTER TABLE photos ADD COLUMN IF NOT EXISTS description_source TEXT`)
+  .then(() => pool.query(`ALTER TABLE photos ADD COLUMN IF NOT EXISTS description_prompt_version TEXT`))
+  .then(() => pool.query(`
+    CREATE TABLE IF NOT EXISTS description_ratings (
+      id             SERIAL PRIMARY KEY,
+      photo_id       TEXT NOT NULL,
+      rating         TEXT NOT NULL,
+      description    TEXT NOT NULL,
+      source         TEXT NOT NULL,
+      prompt_version TEXT,
+      user_name      TEXT,
+      created_at     TIMESTAMPTZ DEFAULT NOW()
+    )`))
+  .then(() => pool.query(`CREATE UNIQUE INDEX IF NOT EXISTS idx_desc_ratings_text ON description_ratings(photo_id, md5(description))`))
+  // Carry over earlier ratings, only where the text is still the AI's original (otherwise we can't know what was rated)
+  .then(() => pool.query(`
+    INSERT INTO description_ratings (photo_id, rating, description, source, prompt_version, user_name, created_at)
+    SELECT id, description_rating, description, 'original', prompt_version, description_rated_by, COALESCE(description_rated_at, NOW())
+      FROM photos
+     WHERE description_rating IS NOT NULL AND NOT COALESCE(user_submitted, FALSE)
+       AND ai_original->>'description' = description
+    ON CONFLICT (photo_id, md5(description)) DO NOTHING`))
+  .catch(err => console.error('Description ratings init error:', err.message));
+
+// Where did a photo's current description come from, and which prompt version wrote it?
+function descriptionOrigin(p) {
+  const first = p.ai_original && p.ai_original.description;
+  if (first && String(first).trim() === String(p.description || '').trim()) return { source: 'original', version: p.prompt_version || null };
+  if (p.description_source === 'regenerated') return { source: 'regenerated', version: p.description_prompt_version || null };
+  return { source: 'edited', version: null };
+}
+
 // Corrections log — one row per field the admin changed (ai_value → human_value)
 pool.query(`
   CREATE TABLE IF NOT EXISTS corrections (
@@ -599,9 +633,23 @@ app.patch('/api/photos/:id/description-rating', authenticate, async (req, res) =
   }
   try {
     const r = await pool.query(
-      `UPDATE photos SET description_rating = $1, description_rated_by = $2, description_rated_at = NOW() WHERE id = $3`,
+      `UPDATE photos SET description_rating = $1, description_rated_by = $2, description_rated_at = NOW() WHERE id = $3
+       RETURNING description, ai_original, prompt_version, description_source, description_prompt_version, user_submitted`,
       [rating, req.user.name, req.params.id]);
     if (!r.rowCount) return res.status(404).json({ error: 'Photo not found.' });
+    const p = r.rows[0];
+    if (!p.user_submitted && String(p.description || '').trim()) {
+      if (rating === null) {                       // the rater took their rating back
+        await pool.query('DELETE FROM description_ratings WHERE photo_id = $1 AND md5(description) = md5($2)', [req.params.id, p.description]);
+      } else {
+        const { source, version } = descriptionOrigin(p);
+        await pool.query(
+          `INSERT INTO description_ratings (photo_id, rating, description, source, prompt_version, user_name)
+           VALUES ($1,$2,$3,$4,$5,$6)
+           ON CONFLICT (photo_id, md5(description)) DO UPDATE SET rating = EXCLUDED.rating, user_name = EXCLUDED.user_name, created_at = NOW()`,
+          [req.params.id, rating, p.description, source, version, req.user.name]);
+      }
+    }
     res.json({ ok: true, rating });
   } catch (err) {
     console.error('Description rating error:', err.message);
@@ -1158,6 +1206,7 @@ app.post('/api/photos', authenticate, async (req, res) => {
          period          = EXCLUDED.period,
          confidence      = EXCLUDED.confidence,
          description     = EXCLUDED.description,
+         description_rating = CASE WHEN photos.description IS DISTINCT FROM EXCLUDED.description THEN NULL ELSE photos.description_rating END,
          artist_hint     = EXCLUDED.artist_hint,
          manually_edited = EXCLUDED.manually_edited,
          location_source = EXCLUDED.location_source,
@@ -1229,6 +1278,10 @@ app.put('/api/photos/:id', authenticate, async (req, res) => {
     const backfillConf = (cur.ai_original && cur.ai_original.confidence === undefined && !cur.manually_edited && typeof cur.confidence === 'number')
       ? cur.confidence : null;
     const rows = diffCorrections(baseline, prev, next);
+    // A new description starts unrated; the old rating stays in description_ratings
+    const descChanged = next.description.trim() !== prev.description.trim();
+    const regenVersion = typeof d.descriptionPromptVersion === 'string' && d.descriptionPromptVersion
+      ? d.descriptionPromptVersion.slice(0, 40) : null;
 
     await pool.query(
       `UPDATE photos SET
@@ -1246,7 +1299,12 @@ app.put('/api/photos/:id', authenticate, async (req, res) => {
          verified_by     = CASE WHEN $14::boolean IS TRUE THEN $15
                                 WHEN $14::boolean IS FALSE THEN NULL ELSE verified_by END,
          edited_by       = CASE WHEN $16::boolean THEN $15 ELSE edited_by END,
-         edited_at       = CASE WHEN $16::boolean THEN NOW() ELSE edited_at END
+         edited_at       = CASE WHEN $16::boolean THEN NOW() ELSE edited_at END,
+         description_source         = CASE WHEN $18::boolean THEN $19::text ELSE description_source END,
+         description_prompt_version = CASE WHEN $18::boolean THEN $20::text ELSE description_prompt_version END,
+         description_rating         = CASE WHEN $18::boolean THEN NULL ELSE description_rating END,
+         description_rated_by       = CASE WHEN $18::boolean THEN NULL ELSE description_rated_by END,
+         description_rated_at       = CASE WHEN $18::boolean THEN NULL ELSE description_rated_at END
        WHERE id = $12`,
       [
         d.paintingName || '', d.artist   || '', d.location  || '',
@@ -1258,7 +1316,10 @@ app.put('/api/photos/:id', authenticate, async (req, res) => {
         typeof verified === 'boolean' ? verified : null,
         req.user.name,
         rows.length > 0 || source === 'edit',         // a real edit (not just a verify click)
-        backfillConf
+        backfillConf,
+        descChanged,
+        regenVersion ? 'regenerated' : 'edited',
+        regenVersion
       ]
     );
     const src = ['edit', 'normalize', 'verify'].includes(source) ? source : 'edit';
@@ -1442,30 +1503,29 @@ async function buildQuality() {
       `SELECT COUNT(DISTINCT photo_id)::int AS n FROM corrections
         WHERE source = 'normalize' AND field = ANY($1) AND ai_value IS DISTINCT FROM human_value`, [QUALITY_FIELDS])).rows[0];
     if (norm && norm.n) person('__normalize').corrected = norm.n;
-    // AI description quality: only photos whose description is still the AI's original text (an edited
-    // description can't be judged as the AI's work). Rated explicitly by team members, so it won't tie to the
-    // verified counts above.
-    const dq = { total: { n: 0, good: 0, ok: 0, bad: 0 }, byConfidence: { low: {}, mid: {}, high: {} }, byVersion: {} };
+    // AI description quality, from the rating history. `original` = the AI's first text, `regenerated` = Re-analyze output
+    // saved unchanged; hand-edited text is left out. Ratings stay counted after the description is later changed.
     const blank = () => ({ n: 0, good: 0, ok: 0, bad: 0 });
-    for (const k of Object.keys(dq.byConfidence)) dq.byConfidence[k] = blank();
+    const dq = { total: blank(), byConfidence: { low: blank(), mid: blank(), high: blank() }, byVersion: {}, byRegenVersion: {} };
     const dqRows = (await pool.query(
-      `SELECT description_rating AS r, ai_confidence, confidence, prompt_version
-         FROM photos
-        WHERE description_rating IS NOT NULL AND NOT COALESCE(user_submitted, FALSE)
-          AND ai_original IS NOT NULL AND ai_original->>'description' IS NOT NULL
-          AND ai_original->>'description' = COALESCE(description, '')`)).rows;
+      `SELECT d.rating AS r, d.source, d.prompt_version, p.ai_confidence, p.confidence
+         FROM description_ratings d JOIN photos p ON p.id = d.photo_id
+        WHERE d.source IN ('original', 'regenerated') AND NOT COALESCE(p.user_submitted, FALSE)`)).rows;
     for (const r of dqRows) {
       if (!['good', 'ok', 'bad'].includes(r.r)) continue;
-      const cv = typeof r.ai_confidence === 'number' ? r.ai_confidence : (typeof r.confidence === 'number' ? r.confidence : null);
-      const buckets = [dq.total];
-      if (cv != null) buckets.push(cv >= 80 ? dq.byConfidence.high : cv >= 55 ? dq.byConfidence.mid : dq.byConfidence.low);
       const vk = (!r.prompt_version || r.prompt_version === 'unknown') ? 'v1' : r.prompt_version;
-      buckets.push(dq.byVersion[vk] = dq.byVersion[vk] || { version: vk, ...blank() });
+      const versions = r.source === 'original' ? dq.byVersion : dq.byRegenVersion;
+      const buckets = [versions[vk] = versions[vk] || { version: vk, ...blank() }];
+      if (r.source === 'original') {
+        buckets.push(dq.total);
+        const cv = typeof r.ai_confidence === 'number' ? r.ai_confidence : (typeof r.confidence === 'number' ? r.confidence : null);
+        if (cv != null) buckets.push(cv >= 80 ? dq.byConfidence.high : cv >= 55 ? dq.byConfidence.mid : dq.byConfidence.low);
+      }
       for (const b of buckets) { b.n++; b[r.r]++; }
     }
+    const sorted = o => Object.values(o).sort((x, y) => String(x.version).localeCompare(String(y.version), undefined, { numeric: true }));
     const descriptionQuality = {
-      total: dq.total, byConfidence: dq.byConfidence,
-      byVersion: Object.values(dq.byVersion).sort((x, y) => String(x.version).localeCompare(String(y.version), undefined, { numeric: true }))
+      total: dq.total, byConfidence: dq.byConfidence, byVersion: sorted(dq.byVersion), byRegenVersion: sorted(dq.byRegenVersion)
     };
     const roles = {};
     (await pool.query('SELECT username, role FROM users')).rows.forEach(u => { roles[u.username] = u.role; });
@@ -1530,7 +1590,8 @@ function publicQuality(q) {
       return {
         total: one(d.total),
         byConfidence: { low: one(d.byConfidence && d.byConfidence.low), mid: one(d.byConfidence && d.byConfidence.mid), high: one(d.byConfidence && d.byConfidence.high) },
-        byVersion: (d.byVersion || []).map(v => ({ version: v.version, ...one(v) }))
+        byVersion: (d.byVersion || []).map(v => ({ version: v.version, ...one(v) })),
+        byRegenVersion: (d.byRegenVersion || []).map(v => ({ version: v.version, ...one(v) }))
       };
     })(),
     byUser

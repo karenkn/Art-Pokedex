@@ -1366,35 +1366,7 @@ async function reanalyzeFromEdit() {
   status.style.display = '';
   status.textContent   = 'Sending to Claude — this takes a few seconds…';
 
-  // Build confirmed-facts section for the prompt
-  const knownFacts = [
-    paintingName && `Painting Name: ${paintingName}`,
-    artist       && `Artist: ${artist}`,
-    location     && `Location: ${location}`,
-    style        && `Art Style: ${style}`,
-    medium       && `Medium: ${medium}`,
-    period       && `Period: ${period}`,
-  ].filter(Boolean).join('\n');
-
-  const userPrompt = `You are an expert museum curator. The following details about this artwork have been confirmed:
-
-${knownFacts || '(no fields confirmed yet — use what you can observe)'}
-
-Using these confirmed facts together with what you can observe in the image, provide:
-1. A rich, expert 3–4 sentence description covering: key visual observations, why the style/artist attribution fits, and any notable art-historical significance.
-2. A revised confidence score (0–100) for the artist/painting identification — given the confirmed details, this should typically be high.
-3. Expanded artist context: nationality, active period, signature techniques, and where this work fits in their oeuvre.
-4. Fill in any of the fields below that are currently blank, based on the image and confirmed facts. Do NOT change fields that are already confirmed above.
-
-Return ONLY a valid JSON object with exactly these keys (raw JSON, no markdown fences):
-{
-  "description": "...",
-  "confidence": <integer 0–100>,
-  "artistHint": "...",
-  "style": "${style   || ''}",
-  "medium": "${medium || ''}",
-  "period": "${period || ''}"
-}`;
+  const userPrompt = ArtPrompts.buildReanalyzePrompt({ paintingName, artist, location, style, medium, period });
 
   try {
     const res = await fetch(`${serverUrl}/api/analyze`, {
@@ -1431,7 +1403,10 @@ Return ONLY a valid JSON object with exactly these keys (raw JSON, no markdown f
 
     // Update only the regeneratable fields in the edit form
     // (never overwrite paintingName, artist, location, country — those are confirmed by the curator)
-    if (parsed.description) document.getElementById('editDesc').value        = parsed.description;
+    if (parsed.description) {
+      document.getElementById('editDesc').value = parsed.description;
+      p.regen = { text: parsed.description.trim(), version: ArtPrompts.REANALYZE_PROMPT_VERSION };
+    }
     if (parsed.artistHint)  document.getElementById('editArtist').value      = parsed.artistHint;
 
     // Only fill style/medium/period if the form field was blank
@@ -2447,6 +2422,7 @@ function startEdit() {
   document.getElementById('editPeriod').value       = d.period       || '';
   document.getElementById('editArtist').value       = d.artistHint   || '';
   document.getElementById('editDesc').value         = d.description  || '';
+  p.regen = null;
 
   const conf = typeof d.confidence === 'number' ? d.confidence : 75;
   document.getElementById('editConfidence').value      = conf;
@@ -2476,7 +2452,14 @@ function saveEdit() {
   p.aiData.medium       = document.getElementById('editMedium').value.trim()       || p.aiData.medium;
   p.aiData.period       = document.getElementById('editPeriod').value.trim()       || p.aiData.period;
   p.aiData.artistHint   = document.getElementById('editArtist').value.trim();
-  p.aiData.description  = document.getElementById('editDesc').value.trim()         || p.aiData.description;
+  const prevDesc = p.aiData.description, prevRating = p.descRating || null;
+  p.aiData.description  = document.getElementById('editDesc').value.trim() || p.aiData.description;
+  const descChanged = String(p.aiData.description || '').trim() !== String(prevDesc || '').trim();
+  if (descChanged) {
+    p.descRating = null; // a new description hasn't been rated yet
+    // Regenerated text saved as is carries its prompt version; anything typed or tweaked does not
+    p.aiData.descriptionPromptVersion = p.regen && p.regen.text === p.aiData.description ? p.regen.version : null;
+  }
   p.aiData.confidence   = parseInt(document.getElementById('editConfidence').value, 10);
   p.aiData.manuallyEdited = true;
 
@@ -2493,6 +2476,7 @@ function saveEdit() {
   updatePhotoDB(p, { verified: true, source: 'edit' }).then(ok => {
     if (!ok) {                       // save failed: don't claim it's verified
       p.verified = false;
+      if (descChanged) p.descRating = prevRating;
       if (activeModalId === p.id) refreshModalView(p);
       render();
       MobileUX.toast('Could not save — try again');

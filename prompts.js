@@ -85,7 +85,43 @@ Return ONLY a valid JSON object with ALL of these keys (raw JSON, no markdown fe
 }`;
   }
 
-  const api = { PROMPT_VERSION, SYSTEM_PROMPT, buildUserPrompt, buildRefinePrompt, REFINE_FIELDS, STYLE_LIST };
+  // Used by the team's "Re-analyze with AI" button in edit mode. BUMP REANALYZE_PROMPT_VERSION when you change the text:
+  // description ratings are grouped by it on the Model Quality dashboard.
+  const REANALYZE_PROMPT_VERSION = 'v1';
+  // `fields` = the edit form's current { paintingName, artist, location, style, medium, period }
+  function buildReanalyzePrompt(fields) {
+    const { paintingName, artist, location, style, medium, period } = fields || {};
+    const knownFacts = [
+      paintingName && `Painting Name: ${paintingName}`,
+      artist       && `Artist: ${artist}`,
+      location     && `Location: ${location}`,
+      style        && `Art Style: ${style}`,
+      medium       && `Medium: ${medium}`,
+      period       && `Period: ${period}`,
+    ].filter(Boolean).join('\n');
+
+    return `You are an expert museum curator. The following details about this artwork have been confirmed:
+
+${knownFacts || '(no fields confirmed yet — use what you can observe)'}
+
+Using these confirmed facts together with what you can observe in the image, provide:
+1. A rich, expert 3–4 sentence description covering: key visual observations, why the style/artist attribution fits, and any notable art-historical significance.
+2. A revised confidence score (0–100) for the artist/painting identification — given the confirmed details, this should typically be high.
+3. Expanded artist context: nationality, active period, signature techniques, and where this work fits in their oeuvre.
+4. Fill in any of the fields below that are currently blank, based on the image and confirmed facts. Do NOT change fields that are already confirmed above.
+
+Return ONLY a valid JSON object with exactly these keys (raw JSON, no markdown fences):
+{
+  "description": "...",
+  "confidence": <integer 0–100>,
+  "artistHint": "...",
+  "style": "${style   || ''}",
+  "medium": "${medium || ''}",
+  "period": "${period || ''}"
+}`;
+  }
+
+  const api = { PROMPT_VERSION, SYSTEM_PROMPT, buildUserPrompt, buildRefinePrompt, REFINE_FIELDS, STYLE_LIST, REANALYZE_PROMPT_VERSION, buildReanalyzePrompt };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.ArtPrompts = api;
 })(typeof window !== 'undefined' ? window : globalThis);
