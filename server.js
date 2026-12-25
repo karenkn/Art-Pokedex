@@ -734,7 +734,7 @@ app.patch('/api/photos/:id/rating', authenticate, async (req, res) => {
 //   PUBLIC_ANALYZE_EST_USD     $ assumed per in-flight call while waiting   (default 0.05)
 //   ANALYZE_USD_PER_MTOK_IN / _OUT   price used to estimate cost            (default 5 / 25)
 //   PUBLIC_PLACES_DAILY_CALLS  cap on public Google Places/Geocoding calls  (default 1500)
-//   PUBLIC_ANALYZE_MODEL       model used for public analysis               (default claude-opus-4-6)
+//   PUBLIC_ANALYZE_MODEL       model used for public analysis               (default claude-opus-5-6)
 pool.query(`
   CREATE TABLE IF NOT EXISTS api_usage (
     day           DATE   NOT NULL,
@@ -753,7 +753,7 @@ const CAPS = {
   placesCalls:  envNum('PUBLIC_PLACES_DAILY_CALLS', 1500)
 };
 const PRICE_IN = envNum('ANALYZE_USD_PER_MTOK_IN', 5), PRICE_OUT = envNum('ANALYZE_USD_PER_MTOK_OUT', 25);
-const PUBLIC_ANALYZE_MODEL = process.env.PUBLIC_ANALYZE_MODEL || 'claude-opus-4-6';
+const PUBLIC_ANALYZE_MODEL = process.env.PUBLIC_ANALYZE_MODEL || 'claude-opus-5-6';
 const utcDay = () => new Date().toISOString().slice(0, 10);
 const usageCache = new Map();         // `${day}|${kind}` -> { calls, cost, inflight }
 async function usageFor(kind) {
@@ -809,10 +809,7 @@ function publicGoogleGate(limiter) {
 //    Claude. Exactly one image is required; any client-sent model / system / messages / max_tokens is ignored
 //    (requests in the old format are rejected). A daily spending cap applies to this path.
 const ALLOWED_MODELS = new Set([
-  'claude-opus-5',
-  'claude-opus-4-6',
-  'claude-sonnet-4-6',
-  'claude-haiku-4-5-20251001',
+  'claude-opus-5-6',
 ]);
 const MAX_TOKENS_CAP = 4096;   // covers per-photo analysis (~800) and bulk-mapping calls like style consolidation, which return one JSON entry per unique tag
 const IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/gif', 'image/webp']);
@@ -944,15 +941,15 @@ app.post('/api/analyze', analyzeGate, async (req, res) => {
     max_tokens: Math.min(Number(max_tokens) || MAX_TOKENS_CAP, MAX_TOKENS_CAP),
     messages: [{ role: 'user', content: msg.content }],
   };
-  // Some models (e.g. claude-opus-5) reject an explicit `temperature` outright, so only forward it when supplied.
+  // Opus 5.6 rejects an explicit `temperature` outright, so only forward it when supplied.
   if (typeof temperature === 'number') {
     safePayload.temperature = Math.max(0, Math.min(1, temperature));
   }
   if (typeof system === 'string' && system.length > 0) {
     safePayload.system = system.slice(0, 4000);  // cap system prompt length
   }
-  // Opus 5 thinks adaptively by default (thinking tokens bill as output). Turn it off to cut cost/latency.
-  if (model === 'claude-opus-5') {
+  // Opus 5.6 thinks adaptively by default (thinking tokens bill as output). Turn it off to cut cost/latency.
+  if (model === 'claude-opus-5-6') {
     safePayload.thinking = { type: 'disabled' };
   }
 

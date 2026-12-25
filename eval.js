@@ -25,7 +25,7 @@ const opt = (name, def) => { const i = argv.indexOf('--' + name); return i >= 0 
 const flag = name => argv.includes('--' + name);
 
 const API = (opt('api', process.env.ART_API || 'https://art-pokedex-production.up.railway.app')).replace(/\/$/, '');
-const MODEL = opt('model', 'claude-opus-5');
+const MODEL = opt('model', 'claude-opus-5-6');
 const SPLIT = opt('split', 'test');
 const LIMIT = parseInt(opt('limit', '0'), 10) || 0;
 const CONCURRENCY = Math.max(1, parseInt(opt('concurrency', '3'), 10) || 3);
@@ -128,7 +128,7 @@ async function analyse(row, imgB64, key) {
       { type: 'text', text: buildUserPrompt(gps, null) }
     ] }]
   };
-  if (MODEL === 'claude-opus-5') body.thinking = { type: 'disabled' };   // same as production
+  if (MODEL === 'claude-opus-5-6') body.thinking = { type: 'disabled' };   // same as production
   for (let attempt = 0; attempt < 3; attempt++) {
     const res = await fetch('https://api.anthropic.com/v1/messages', {
       method: 'POST',
@@ -184,7 +184,7 @@ async function main() {
   console.log('\nField      exact   close   (n)');
   for (const f of FIELDS) console.log(`${f.padEnd(9)} ${pct(summary[f].exact)} ${pct(summary[f].close)}   (${summary[f].n})`);
   const cost = (tokensIn * 5 + tokensOut * 25) / 1e6;
-  console.log(`\nTokens: ${tokensIn} in / ${tokensOut} out  (~$${cost.toFixed(2)} at Opus 5 list price)${failed ? `  · ${failed} failed` : ''}`);
+  console.log(`\nTokens: ${tokensIn} in / ${tokensOut} out  (~$${cost.toFixed(2)} at Opus 5.6 list price)${failed ? `  · ${failed} failed` : ''}`);
 
   fs.mkdirSync(OUT_DIR, { recursive: true });
   const date = new Date().toISOString();
