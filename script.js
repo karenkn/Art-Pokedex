@@ -618,7 +618,7 @@ Tags: ${JSON.stringify(tags)}`;
         method: 'POST',
         headers: authHeaders(),
         body: JSON.stringify({
-          model: 'claude-opus-5',
+          model: 'claude-opus-5-6',
           max_tokens: 4096,
           messages: [{ role: 'user', content: [{ type: 'text', text: prompt }] }]
         })
@@ -774,7 +774,7 @@ async function loadSavedPhotos() {
           description:    row.description    || '',
           artistHint:     row.artist_hint    || '',
           manuallyEdited: row.manually_edited || false,
-          model:          row.ai_model       || 'claude-opus-4-6'
+          model:          row.ai_model       || 'claude-opus-5-6'
         }
       };
       photos.push(photo);
@@ -1153,7 +1153,7 @@ async function requestArtworkJson({ systemPrompt, userPrompt, base64, mediaType 
       method: 'POST',
       headers: authHeaders(),
       body: JSON.stringify({
-        model: 'claude-opus-5',
+        model: 'claude-opus-5-6',
         max_tokens: a.max_tokens,
         system: systemPrompt,
         messages: [{
@@ -1260,7 +1260,7 @@ async function analysePhoto(photo) {
       confidence:   parseConfidence(parsed.confidence), // tolerates 85, "85", "85%"
       description:  parsed.description  || '',
       artistHint:   parsed.artistHint   || '',
-      model:        data.model          || 'claude-haiku',
+      model:        data.model          || 'claude-opus-5-6',
       locationSource: photo.locationSource || 'ai'
     };
     photo.promptVersion = ArtPrompts.PROMPT_VERSION;
@@ -1373,7 +1373,7 @@ async function reanalyzeFromEdit() {
       method:  'POST',
       headers: authHeaders(),
       body: JSON.stringify({
-        model:      'claude-opus-5',
+        model:      'claude-opus-5-6',
         max_tokens: 2048,
         messages: [{
           role: 'user',

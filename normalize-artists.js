@@ -70,7 +70,7 @@ Names: ${JSON.stringify(names)}`;
 
     try {
       const data = await post({
-        model: 'claude-opus-5',
+        model: 'claude-opus-5-6',
         max_tokens: 4096,
         messages: [{ role: 'user', content: [{ type: 'text', text: prompt }] }]
       });
