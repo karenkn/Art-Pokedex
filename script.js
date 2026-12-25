@@ -1405,7 +1405,8 @@ async function reanalyzeFromEdit() {
     // (never overwrite paintingName, artist, location, country — those are confirmed by the curator)
     if (parsed.description) {
       document.getElementById('editDesc').value = parsed.description;
-      p.regen = { text: parsed.description.trim(), version: ArtPrompts.REANALYZE_PROMPT_VERSION };
+      p.regen = { text: parsed.description.trim(), version: ArtPrompts.REANALYZE_PROMPT_VERSION,
+                confidence: typeof parsed.confidence === 'number' ? Math.max(0, Math.min(100, Math.round(parsed.confidence))) : null };
     }
     if (parsed.artistHint)  document.getElementById('editArtist').value      = parsed.artistHint;
 
@@ -2459,6 +2460,7 @@ function saveEdit() {
     p.descRating = null; // a new description hasn't been rated yet
     // Regenerated text saved as is carries its prompt version; anything typed or tweaked does not
     p.aiData.descriptionPromptVersion = p.regen && p.regen.text === p.aiData.description ? p.regen.version : null;
+    p.aiData.descriptionConfidence = p.regen && p.regen.text === p.aiData.description ? p.regen.confidence : null;
   }
   p.aiData.confidence   = parseInt(document.getElementById('editConfidence').value, 10);
   p.aiData.manuallyEdited = true;
