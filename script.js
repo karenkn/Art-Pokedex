@@ -2121,13 +2121,38 @@ function photoCard(p, featured = false) {
   </div>`;
 }
 
+function dismissWelcome() {
+  const w = document.getElementById('welcomeStrip');
+  if (w) w.style.display = 'none';
+  try { localStorage.setItem('welcomeDismissed', '1'); } catch (_) {}
+}
+
 function updateStats() {
   updateReviewBtn();
   const done = photos.filter(p => p.status === 'done');
-  document.getElementById('totalCount').textContent    = photos.length;
-  document.getElementById('locationCount').textContent = new Set(done.map(p => p.aiData.location)).size;
-  document.getElementById('styleCount').textContent    = new Set(done.map(p => p.aiData.style)).size;
-  document.getElementById('gpsCount').textContent      = done.filter(p => p.locationSource === 'gps').length;
+  const places    = new Set(done.map(p => (p.aiData.location || '').trim().toLowerCase()).filter(Boolean)).size;
+  const countries = new Set(done.map(p => (p.aiData.country  || '').trim().toLowerCase()).filter(Boolean)).size;
+  const styles    = new Set(done.map(p => (p.aiData.style    || '').trim().toLowerCase()).filter(Boolean)).size;
+  const set = (id, n, one, many) => {
+    document.getElementById(id + 'Count').textContent = n;
+    document.getElementById(id + 'Label').textContent = n === 1 ? one : many;
+  };
+  set('total', photos.length, 'work', 'works');
+  set('location', places, 'place', 'places');
+  set('country', countries, 'country', 'countries');
+  set('style', styles, 'style', 'styles');
+  // Welcome strip: shown until dismissed, once there is something to show
+  const w = document.getElementById('welcomeStrip');
+  if (w) {
+    let dismissed = false;
+    try { dismissed = localStorage.getItem('welcomeDismissed') === '1'; } catch (_) {}
+    if (!dismissed && done.length && places) {
+      document.getElementById('welcomeCounts').textContent =
+        `${done.length} works of art found across ${places} ${places === 1 ? 'place' : 'places'}` +
+        (countries ? ` in ${countries} ${countries === 1 ? 'country' : 'countries'}.` : '.');
+      w.style.display = '';
+    }
+  }
 
   const pending = photos.filter(p => p.status === 'queue' || p.status === 'analyzing').length;
   document.getElementById('queueStatus').textContent = pending ? `⚡ ${pending} analyzing…` : '';

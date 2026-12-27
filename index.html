@@ -110,11 +110,17 @@
 
 <!-- Stats Bar -->
 <div class="stats-bar">
-  <span>📸 <strong id="totalCount">0</strong> photos</span>
-  <span>📍 <strong id="locationCount">0</strong> locations</span>
-  <span>🎨 <strong id="styleCount">0</strong> styles</span>
-  <span>🛰 <strong id="gpsCount">0</strong> with GPS</span>
+  <span><strong id="totalCount">0</strong> <span id="totalLabel">works</span></span>
+  <span><strong id="locationCount">0</strong> <span id="locationLabel">places</span></span>
+  <span><strong id="countryCount">0</strong> <span id="countryLabel">countries</span></span>
+  <span><strong id="styleCount">0</strong> <span id="styleLabel">styles</span></span>
   <span id="queueStatus"></span>
+</div>
+
+<!-- Welcome strip: one friendly line for first-time visitors (dismissible) -->
+<div class="welcome-strip" id="welcomeStrip" style="display:none">
+  <p><strong>Welcome to my Art Pokédex.</strong> <span id="welcomeCounts"></span> Tap any work to see what it is, where I found it, and what the AI makes of it.</p>
+  <button type="button" class="welcome-close" onclick="dismissWelcome()" aria-label="Dismiss welcome message">✕</button>
 </div>
 
 <!-- Main Content -->

@@ -1296,7 +1296,7 @@ body.select-mode .photo-card.selected {
 
 /* Photo page mode (phones): hide the gallery chrome while a photo is open */
 @media (max-width: 767px) {
-  body.photo-page-open .toolbar, body.photo-page-open .stats-bar, body.photo-page-open .location-banner,
+  body.photo-page-open .toolbar, body.photo-page-open .stats-bar, body.photo-page-open .welcome-strip, body.photo-page-open .location-banner,
   body.photo-page-open .main, body.photo-page-open .selection-bar { display: none !important; }
 }
 
@@ -1431,3 +1431,12 @@ body.select-mode .photo-card.selected {
 .desc-rating-btn.selected.ok   { border-color: #c79a2b; background: #fff6dc; }
 .desc-rating-btn.selected.bad  { border-color: #c0392b; background: #fdecea; }
 @media (pointer: coarse) { .desc-rating-btn { width: 44px; height: 44px; } }
+
+/* ── Welcome strip ── */
+.welcome-strip { display: flex; align-items: flex-start; gap: 12px; padding: 12px clamp(16px, 4vw, 48px); background: #fbf8f3; border-bottom: 1px solid #ddd8d0; }
+.welcome-strip p { flex: 1; margin: 0; font-size: 14px; line-height: 1.6; color: #555; font-family: 'Playfair Display', serif; }
+.welcome-strip strong { color: #1a1a1a; font-weight: 600; }
+.welcome-close { flex-shrink: 0; width: 28px; height: 28px; border: none; background: transparent; color: #aaa; font-size: 14px; cursor: pointer; border-radius: 50%; }
+.welcome-close:hover { background: #eee; color: #555; }
+@media (pointer: coarse) { .welcome-close { width: 44px; height: 44px; margin: -8px -10px 0 0; } }
+.stats-bar { font-size: 11px; }
