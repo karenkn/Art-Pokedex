@@ -1422,11 +1422,11 @@ async function reanalyzeFromEdit() {
       document.getElementById('editConfidenceVal').textContent = conf + '%';
     }
 
-    status.style.color   = '#3a7d44';
+    status.style.color   = 'var(--ok-text)';
     status.textContent   = '✓ Description and context updated — review and save when ready.';
 
   } catch (err) {
-    status.style.color = '#c0392b';
+    status.style.color = 'var(--bad-text)';
     status.textContent = `⚠ Re-analysis failed: ${err.message}`;
     console.error('Re-analyze error:', err);
   }
@@ -1615,19 +1615,19 @@ function renderSubmissions(container) {
   if (!adminToken) { container.innerHTML = ''; return; }
   if (submissions.length === 0) {
     container.innerHTML = `
-      <div style="text-align:center; padding:60px 24px; color:#999;">
+      <div style="text-align:center; padding:60px 24px; color:var(--muted);">
         <div style="font-size:36px; margin-bottom:12px">📬</div>
-        <div style="font-size:15px; font-weight:600; color:#555; margin-bottom:6px">No pending submissions</div>
+        <div style="font-size:15px; font-weight:600; color:var(--ink-2); margin-bottom:6px">No pending submissions</div>
         <div style="font-size:13px">Submissions from the public will appear here for review.</div>
       </div>`;
     return;
   }
   container.innerHTML = `
     <div style="padding: 24px 0 12px; display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
-      <h2 style="font-family:'Playfair Display',serif; font-size:20px; font-weight:600; color:#111;">
+      <h2 style="font-family:var(--font); font-size:20px; font-weight:600; color:var(--ink);">
         Pending Submissions
       </h2>
-      <span style="font-size:12px; background:#fde8e8; color:#8f0101; border-radius:20px; padding:3px 10px; font-weight:600;">
+      <span style="font-size:12px; background:var(--bad-bg); color:var(--brand-text); border-radius:20px; padding:3px 10px; font-weight:600;">
         ${submissions.length} awaiting review
       </span>
     </div>
@@ -1660,62 +1660,62 @@ function submissionCard(s) {
   })();
 
   return `<div id="subcard-${safeId}" class="sub-card" style="
-    background:#fff; border-radius:12px; border:1px solid #e0dbd5;
+    background:var(--surface); border-radius:12px; border:1px solid var(--line);
     display:grid; overflow:hidden;
     box-shadow:0 1px 4px rgba(0,0,0,0.06);">
     <!-- Thumbnail -->
     <div class="sub-card-thumb" style="background:#111; display:flex; align-items:center; justify-content:center; min-height:180px; max-height:260px; overflow:hidden;">
-      ${thumb ? `<img src="${thumb}" alt="" style="width:100%; height:100%; object-fit:cover; display:block;" />` : '<span style="color:#555;font-size:32px">🖼️</span>'}
+      ${thumb ? `<img src="${thumb}" alt="" style="width:100%; height:100%; object-fit:cover; display:block;" />` : '<span style="color:var(--ink-2);font-size:32px">🖼️</span>'}
     </div>
     <!-- Details -->
     <div style="padding:20px 22px; display:flex; flex-direction:column; gap:0;">
       <div style="display:flex; align-items:flex-start; justify-content:space-between; gap:12px; margin-bottom:12px; flex-wrap:wrap;">
         <div>
-          <div style="font-family:'Playfair Display',serif; font-size:17px; font-weight:600; color:#111; margin-bottom:2px;">
+          <div style="font-family:var(--font); font-size:17px; font-weight:600; color:var(--ink); margin-bottom:2px;">
             ${escHtml(s.painting_name || 'Untitled')}
           </div>
-          <div style="font-size:13px; color:#555;">${escHtml(s.artist || 'Unknown Artist')}</div>
+          <div style="font-size:13px; color:var(--ink-2);">${escHtml(s.artist || 'Unknown Artist')}</div>
         </div>
-        <div style="font-size:11px; color:#aaa; white-space:nowrap;">${ago}</div>
+        <div style="font-size:11px; color:var(--faint); white-space:nowrap;">${ago}</div>
       </div>
 
-      <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px 16px; font-size:12px; color:#666; margin-bottom:12px;">
-        <div><span style="color:#aaa;text-transform:uppercase;letter-spacing:.6px;font-size:10px;font-weight:600">Location</span><br>${escHtml(s.location || '–')}</div>
-        <div><span style="color:#aaa;text-transform:uppercase;letter-spacing:.6px;font-size:10px;font-weight:600">Style</span><br>${escHtml(s.style || '–')}</div>
-        <div><span style="color:#aaa;text-transform:uppercase;letter-spacing:.6px;font-size:10px;font-weight:600">Medium</span><br>${escHtml(s.medium || '–')}</div>
-        <div><span style="color:#aaa;text-transform:uppercase;letter-spacing:.6px;font-size:10px;font-weight:600">Period</span><br>${escHtml(s.period || '–')}</div>
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px 16px; font-size:12px; color:var(--muted); margin-bottom:12px;">
+        <div><span style="color:var(--faint);text-transform:uppercase;letter-spacing:.6px;font-size:10px;font-weight:600">Location</span><br>${escHtml(s.location || '–')}</div>
+        <div><span style="color:var(--faint);text-transform:uppercase;letter-spacing:.6px;font-size:10px;font-weight:600">Style</span><br>${escHtml(s.style || '–')}</div>
+        <div><span style="color:var(--faint);text-transform:uppercase;letter-spacing:.6px;font-size:10px;font-weight:600">Medium</span><br>${escHtml(s.medium || '–')}</div>
+        <div><span style="color:var(--faint);text-transform:uppercase;letter-spacing:.6px;font-size:10px;font-weight:600">Period</span><br>${escHtml(s.period || '–')}</div>
       </div>
 
-      ${s.description ? `<div style="font-size:12px; color:#555; line-height:1.55; margin-bottom:12px; font-style:italic;">"${escHtml(s.description.slice(0, 180))}${s.description.length > 180 ? '…' : ''}"</div>` : ''}
+      ${s.description ? `<div style="font-size:12px; color:var(--ink-2); line-height:1.55; margin-bottom:12px; font-style:italic;">"${escHtml(s.description.slice(0, 180))}${s.description.length > 180 ? '…' : ''}"</div>` : ''}
 
       <!-- Confidence bar -->
       <div style="display:flex; align-items:center; gap:8px; margin-bottom:12px;">
-        <div style="flex:1; height:5px; background:#e8e3de; border-radius:3px; overflow:hidden;">
-          <div style="height:100%; width:${confPct}; background:linear-gradient(90deg,#e05c2e,#8f0101); border-radius:3px;"></div>
+        <div style="flex:1; height:5px; background:var(--track); border-radius:3px; overflow:hidden;">
+          <div style="height:100%; width:${confPct}; background:linear-gradient(90deg,var(--accent),var(--brand)); border-radius:3px;"></div>
         </div>
-        <span style="font-size:11px; font-weight:700; color:#8f0101; min-width:30px; text-align:right;">${conf}${s.confidence != null ? '%' : ''}</span>
+        <span style="font-size:11px; font-weight:700; color:var(--brand-text); min-width:30px; text-align:right;">${conf}${s.confidence != null ? '%' : ''}</span>
       </div>
 
       <!-- Submitter info -->
-      <div style="font-size:12px; color:#888; margin-bottom:${s.note ? '8px' : '16px'};">
-        Submitted by <strong style="color:#555">${escHtml(s.submitter_name)}</strong>
+      <div style="font-size:12px; color:var(--muted); margin-bottom:${s.note ? '8px' : '16px'};">
+        Submitted by <strong style="color:var(--ink-2)">${escHtml(s.submitter_name)}</strong>
         &lt;${escHtml(s.submitter_email)}&gt;
       </div>
-      ${s.note ? `<div style="font-size:12px; color:#777; background:#f8f6f2; border-radius:6px; padding:8px 12px; margin-bottom:16px; line-height:1.5;"><em>Note: ${escHtml(s.note)}</em></div>` : ''}
+      ${s.note ? `<div style="font-size:12px; color:var(--muted); background:var(--surface-alt); border-radius:6px; padding:8px 12px; margin-bottom:16px; line-height:1.5;"><em>Note: ${escHtml(s.note)}</em></div>` : ''}
 
       <!-- Action buttons -->
       <div style="display:flex; gap:10px; margin-top:auto;">
         <button type="button" data-submission-action="approve" data-submission-id="${safeId}"
-          style="flex:1; padding:9px; background:#8f0101; color:#fff; border:none; border-radius:8px;
+          style="flex:1; padding:9px; background:var(--brand); color:#fff; border:none; border-radius:8px;
                  font-size:13px; font-weight:600; font-family:inherit; cursor:pointer; transition:background .2s;"
-          onmouseover="this.style.background='#7a0101'" onmouseout="this.style.background='#8f0101'">
+          onmouseover="this.style.background='var(--brand-hover)'" onmouseout="this.style.background='var(--brand)'">
           ✓ Approve & Add to Gallery
         </button>
         <button type="button" data-submission-action="reject" data-submission-id="${safeId}"
-          style="padding:9px 16px; background:none; color:#999; border:1.5px solid #d4cfc9;
+          style="padding:9px 16px; background:none; color:var(--muted); border:1.5px solid var(--line-strong);
                  border-radius:8px; font-size:13px; font-weight:500; font-family:inherit; cursor:pointer; transition:all .2s;"
-          onmouseover="this.style.borderColor='#c0392b';this.style.color='#c0392b'"
-          onmouseout="this.style.borderColor='#d4cfc9';this.style.color='#999'">
+          onmouseover="this.style.borderColor='var(--bad-text)';this.style.color='var(--bad-text)'"
+          onmouseout="this.style.borderColor='var(--line-strong)';this.style.color='var(--muted)'">
           ✕ Reject
         </button>
       </div>
@@ -1784,7 +1784,7 @@ function renderPendingErrors(container) {
   if (errors.length) {
     html += `<div class="location-group" style="margin-top:16px">
       <div class="location-header"><span class="location-icon">⚠️</span>
-      <span class="location-name" style="color:#c0392b">Analysis Failed</span>
+      <span class="location-name" style="color:var(--bad-text)">Analysis Failed</span>
       <span class="location-sub">${errors.length} photo${errors.length>1?'s':''}</span></div>
       <div class="photo-grid">${errors.map(p => photoCard(p)).join('')}</div></div>`;
   }
@@ -1921,7 +1921,7 @@ function renderGrouped(container, _key, icon, keyFn) {
     html += `<div class="location-group">
       <div class="location-header">
         <span class="location-icon">⚠️</span>
-        <span class="location-name" style="color:#c0392b">Analysis Failed</span>
+        <span class="location-name" style="color:var(--bad-text)">Analysis Failed</span>
         <span class="location-sub">${errors.length} photo${errors.length > 1 ? 's' : ''}</span>
       </div>
       <div class="photo-grid">${errors.map(p => photoCard(p)).join('')}</div>
@@ -2040,7 +2040,7 @@ function renderFlat(container) {
     html += `<div class="location-group">
       <div class="location-header">
         <span class="location-icon">⚠️</span>
-        <span class="location-name" style="color:#c0392b">Analysis Failed</span>
+        <span class="location-name" style="color:var(--bad-text)">Analysis Failed</span>
         <span class="location-sub">${errors.length} photo${errors.length > 1 ? 's' : ''}</span>
       </div>
       <div class="photo-grid">${errors.map(p => photoCard(p)).join('')}</div>
@@ -2736,11 +2736,11 @@ function loadGoogleMaps() {
   return mapsLoadPromise;
 }
 
-function initMap() {
+function initMap(view = { center: { lat: 40.7831, lng: -73.9712 }, zoom: 13 }) {
   if (googleMap || !window.google?.maps) return;
   googleMap = new google.maps.Map(document.getElementById('map'), {
-    center: { lat: 40.7831, lng: -73.9712 },
-    zoom: 13,
+    ...view,
+    colorScheme: Theme.isDark() ? 'DARK' : 'LIGHT',
     gestureHandling: MobileUX.isMobile() ? 'greedy' : 'auto',
     mapTypeControl: false,
     streetViewControl: false,
@@ -2749,6 +2749,17 @@ function initMap() {
   // Refresh sidebar list whenever the map is panned or zoomed
   googleMap.addListener('idle', updateLocationList);
 }
+
+// Google Maps can't change its color scheme after creation, so rebuild it in place and move the markers over
+window.addEventListener('themechange', () => {
+  if (!googleMap) return;
+  const view = { center: googleMap.getCenter(), zoom: googleMap.getZoom() };
+  const el = document.getElementById('map');
+  el.replaceWith(el.cloneNode(false));
+  googleMap = null;
+  initMap(view);
+  Object.values(mapMarkers).forEach(({ marker, infoWindow }) => { infoWindow?.close(); marker.setMap(googleMap); });
+});
 
 async function updateMap() {
   await loadGoogleMaps();

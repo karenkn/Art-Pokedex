@@ -26,13 +26,13 @@
     .mux-toast {
       position: fixed; left: 50%; bottom: max(84px, calc(env(safe-area-inset-bottom) + 72px));
       transform: translateX(-50%) translateY(10px);
-      background: #1a1a1a; color: #fff; padding: 10px 18px; border-radius: 22px;
+      background: var(--inverse); color: #fff; padding: 10px 18px; border-radius: 22px;
       font-size: 13px; z-index: 99999; opacity: 0; pointer-events: none;
       transition: opacity 0.2s, transform 0.2s; max-width: 90vw; text-align: center;
     }
     .mux-toast.show { opacity: 1; transform: translateX(-50%); }
     .load-more-sentinel {
-      text-align: center; padding: 28px 0 36px; color: #aaa; font-size: 12px; letter-spacing: 0.4px;
+      text-align: center; padding: 28px 0 36px; color: var(--faint); font-size: 12px; letter-spacing: 0.4px;
     }
     @media (prefers-reduced-motion: reduce) {
       #backToTop, .mux-toast { transition: none; }
@@ -83,11 +83,11 @@
         display: flex; align-items: center; justify-content: flex-start;
         position: sticky; top: var(--header-h); z-index: 150;
         padding: 6px max(12px, env(safe-area-inset-right, 0px)) 6px max(8px, env(safe-area-inset-left, 0px));
-        background: #fff; border-bottom: 1px solid #ece8e2;
+        background: var(--surface); border-bottom: 1px solid var(--line);
       }
       .photo-page-bar button {
         min-height: 44px; min-width: 44px; padding: 0 12px; border: none; background: none;
-        font: inherit; font-size: 14px; font-weight: 600; color: #1a1a1a; cursor: pointer;
+        font: inherit; font-size: 14px; font-weight: 600; color: var(--ink); cursor: pointer;
         -webkit-tap-highlight-color: transparent;
       }
       .photo-page-bar .ppb-back { padding-left: 4px; }

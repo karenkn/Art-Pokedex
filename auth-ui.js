@@ -28,10 +28,10 @@
 
   // Username box in the login pop-up (the pages only style password inputs)
   const css = document.createElement('style');
-  css.textContent = `.login-modal input[type=text] { width: 100%; box-sizing: border-box; padding: 9px 12px; border: 1px solid #c8c2b8;
+  css.textContent = `.login-modal input[type=text] { width: 100%; box-sizing: border-box; padding: 9px 12px; border: 1px solid var(--line-strong);
     border-radius: 0; font-size: 13px; margin-bottom: 12px; font-family: inherit; }
-    .login-modal input[type=text]:focus { outline: none; border-color: #8f0101; }
-    .login-hint { font-size: 11px; color: #999; margin: -6px 0 12px; }`;
+    .login-modal input[type=text]:focus { outline: none; border-color: var(--brand-text); }
+    .login-hint { font-size: 11px; color: var(--muted); margin: -6px 0 12px; }`;
   document.head.appendChild(css);
   document.addEventListener('DOMContentLoaded', Auth.apply);
   window.addEventListener('storage', Auth.apply);

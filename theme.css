@@ -1,0 +1,173 @@
+/* Shared look for every page: color variables for light and dark mode, the font, and component shapes.
+   Load it after a page's own styles. Page styles should use these variables instead of fixed colors. */
+
+:root {
+  color-scheme: light;
+  --font: 'Plus Jakarta Sans', 'Segoe UI', system-ui, sans-serif;
+
+  --page: #f0ede8;      --surface: #ffffff;   --surface-alt: #f7f4f0;  --track: #e8e3dc;
+  --glass: rgba(255, 255, 255, 0.96);
+  --inverse: #1a1a1a;   --inverse-2: #3a3a3a;
+  --ink: #1a1a1a;       --ink-2: #47423c;     --muted: #5f5a53;        --faint: #716a61;
+  --line: #ddd8d0;      --line-strong: #c8c2b8;
+
+  --brand: #8f0101;     --brand-hover: #700101;  --brand-text: #8f0101;  --brand-tint: #fdf3f1;
+  --accent: #e05c2e;    --card-shadow: #1a1a1a;
+
+  --ok-text: #1b6e3c;   --ok-bg: #e8f5ec;     --ok-line: #b9dfc6;      --ok-fill: #1b6e3c;
+  --warn-text: #7d5900; --warn-bg: #fff6dc;   --warn-line: #d9a93a;    --warn-fill: #e0b44c;
+  --bad-text: #b3291b;  --bad-bg: #fdecea;    --bad-line: #f5c6c6;     --bad-fill: #c0392b;
+  --info-text: #17608f; --info-bg: #eef5ff;   --info-line: #c8e0f5;    --info-fill: #1a6fa6;
+  --style-text: #8f0101; --style-bg: #f8e3e0; --medium-text: #6a3fa8;  --medium-bg: #f4f0fb;
+  --change-fill: #d98324; --chart-blue: #3b6fb6; --chart-pink: #b04a7a; --chart-gray: #7a7a7a;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --page: #1b1816;      --surface: #2a2623;   --surface-alt: #231f1c;  --track: #453e38;
+  --glass: rgba(42, 38, 35, 0.96);
+  --inverse: #544b44;   --inverse-2: #453e38;
+  --ink: #f5f0e8;       --ink-2: #d8cfc3;     --muted: #b8afa3;        --faint: #a69c90;
+  --line: #403a35;      --line-strong: #5c544c;
+
+  --brand: #b3151b;     --brand-hover: #93100f;  --brand-text: #ff9c91;  --brand-tint: #3d2422;
+  --accent: #ff8a5c;    --card-shadow: #b3151b;
+
+  --ok-text: #85d6a5;   --ok-bg: #1f3a2a;     --ok-line: #33644a;      --ok-fill: #46a36c;
+  --warn-text: #f0c060; --warn-bg: #40351d;   --warn-line: #a88432;    --warn-fill: #e0b44c;
+  --bad-text: #ff9c91;  --bad-bg: #472421;    --bad-line: #75403b;     --bad-fill: #d9534a;
+  --info-text: #92caf0; --info-bg: #1e3445;   --info-line: #35566e;    --info-fill: #1a6fa6;
+  --style-text: #ffc2b8; --style-bg: #4a1c1a; --medium-text: #d2b8f5;  --medium-bg: #372b4b;
+  --change-fill: #e59a44; --chart-blue: #6f9fe0; --chart-pink: #db7ba8; --chart-gray: #a3a3a3;
+}
+
+body { font-family: var(--font); background: var(--page); color: var(--ink); }
+button, input, select, textarea { font-family: var(--font); }
+:focus-visible { outline: 2px solid var(--brand-text); outline-offset: 2px; }
+
+.theme-switching, .theme-switching *, .theme-switching *::before, .theme-switching *::after { transition: none !important; }
+
+/* ── Header: black in both modes ── */
+header { background: #111; border-bottom: 1px solid #2c2825; }
+:root[data-theme="dark"] header { background: #0d0c0b; }
+header :focus-visible, .header-mobile-menu :focus-visible { outline-color: #fff; }
+.logo-text { font-weight: 800; letter-spacing: -0.2px; }
+.logo-sub { color: #a69c90; text-transform: none; letter-spacing: 0; font-size: 11px; }
+.header-nav { gap: 4px; }
+.header-nav a {
+  color: #c9c1b6; text-transform: none; letter-spacing: 0; font-size: 13px; font-weight: 500;
+  padding: 7px 13px; border-radius: 999px; white-space: nowrap; transition: background 0.2s, color 0.2s;
+}
+.header-nav a:hover { background: #2c2825; }
+.header-nav a.active { background: #8f0101; color: #fff; font-weight: 700; }
+:root[data-theme="dark"] .header-nav a.active { background: #b3151b; }
+.admin-btn, .admin-btn:hover { text-transform: none; letter-spacing: 0; font-size: 12px; border-radius: 999px; }
+.admin-btn { color: #c9c1b6; border-color: #5c544c; margin-left: 8px; }
+.admin-btn.logged-in { color: #5ae09a; border-color: #5ae09a; }
+.header-mobile-menu a, .header-mobile-menu button { color: #c9c1b6; text-transform: none; letter-spacing: 0; font-size: 14px; }
+.header-hamburger { color: #fff; }
+@media (min-width: 768px) and (max-width: 1100px) {
+  .header-nav { gap: 0; }
+  .header-nav a { padding: 7px 8px; font-size: 12px; }
+}
+
+.theme-toggle {
+  flex-shrink: 0; width: 36px; height: 36px; padding: 0; border: none; border-radius: 50%;
+  background: #2c2825; color: #fff; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center; transition: background 0.2s;
+}
+.theme-toggle:hover { background: #453e38; }
+.theme-toggle svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.theme-toggle .icon-sun, :root[data-theme="dark"] .theme-toggle .icon-moon { display: none; }
+:root[data-theme="dark"] .theme-toggle .icon-sun { display: block; }
+@media (max-width: 767px) {
+  .theme-toggle { margin-left: auto; }
+  .header-hamburger { margin-left: 0; }
+}
+@media (pointer: coarse) { .theme-toggle { width: 44px; height: 44px; } }
+
+/* ── Headings ── */
+.location-name, .modal-title, .hero-title, .page-title, .success-title, .login-modal h2, .mq-wrap h1, .mq-st, .tm-wrap h1,
+.blog-header h2, .post-card-title, .post-full-title, .editor-header h2, .post-content h1, .post-content h2,
+.ov-done-title, .compare-done-title { font-weight: 800; letter-spacing: -0.4px; }
+.photo-title { font-weight: 700; letter-spacing: -0.1px; }
+
+/* ── Artwork and post cards: rounded, with a solid shadow underneath ── */
+.photo-card, .rank-row, .post-card { border-radius: 16px; box-shadow: 0 5px 0 var(--card-shadow); }
+.photo-card:hover, .rank-row:hover, .post-card:hover { transform: translateY(-3px); box-shadow: 0 8px 0 var(--card-shadow); border-color: var(--line-strong); }
+.photo-card.error:hover { box-shadow: 0 5px 0 var(--card-shadow); }
+.rank-row { margin-bottom: 18px; transition: transform 0.2s, box-shadow 0.2s, border-color 0.2s; }
+.post-card { margin-bottom: 22px; }
+.rank-thumb { border-radius: 10px; }
+.photo-grid { gap: clamp(16px, 1.8vw, 20px); }
+.photo-info { padding: 10px 12px 11px; }
+@media (min-width: 640px) {
+  .photo-title { font-size: 14px; }
+  .card-artist, .card-movement, .card-location,
+  .photo-card.featured .card-artist, .photo-card.featured .card-movement, .photo-card.featured .card-location { font-size: 11px; }
+  .photo-meta, .like-btn { font-size: 11px; }
+  .photo-card.featured .photo-title { font-size: 18px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .photo-card, .rank-row, .post-card { transition: none; }
+  .photo-card:hover, .rank-row:hover, .post-card:hover { transform: none; }
+}
+
+/* ── Panels ── */
+.login-modal, .card, .q-card, .mq-hero, .mq-kpi, .mq-recon, .mq-gate, .tm-card, .tm-gate, .rank-banner,
+.loading-screen, #uploadZone { border-radius: 16px; }
+.modal-detail, .modal-rating-row, .desc-rating { border-radius: 12px; }
+@media (min-width: 768px) { .modal { border-radius: 20px; } }
+.post-content img, .post-content pre { border-radius: 12px; }
+
+/* ── Buttons and filters: pills in sentence case ── */
+.upload-btn, .clear-btn, .login-submit-btn, .login-cancel-btn, .modal-edit-btn, .modal-delete-btn, .modal-save-btn,
+.modal-cancel-btn, .modal-reanalyze-btn, .retry-btn, .new-post-btn, .save-btn, .draft-toggle-btn, .cancel-btn, .copy-link-btn,
+.post-edit-btn, .post-delete-btn, .back-btn, .rank-phase-btn, .btn-submit, .btn-reanalyze, .btn-ghost, .tm-btn, .location-banner-btn,
+.selection-bar-edit, .selection-bar-clear, .ov-stop-btn, .ov-done-btn, .compare-done-btn {
+  border-radius: 999px; text-transform: none; letter-spacing: 0;
+}
+.login-submit-btn, .new-post-btn, .save-btn, .rank-phase-btn, .tm-btn.primary { background: var(--brand); color: #fff; }
+.tm-btn.primary { border-color: var(--brand); }
+.login-submit-btn:hover, .new-post-btn:hover, .save-btn:hover:not(:disabled), .rank-phase-btn:hover:not(:disabled) { background: var(--brand-hover); }
+.new-post-btn.reorder-btn:not(.active):not(:hover) { background: var(--surface); color: var(--ink); border-color: var(--line-strong); }
+.save-btn:disabled, .rank-phase-btn:disabled, .btn-submit:disabled, .upload-btn:disabled { background: var(--track); color: var(--muted); }
+.tm-btn, .tm-form input, .tm-form select, .tm-row select, .login-modal input { color: var(--ink); }
+.tm-btn.primary { color: #fff; }
+
+.toolbar { row-gap: 12px; }
+.filter-group { gap: 6px; }
+.filter-btn, .filter-btn:hover {
+  text-transform: none; letter-spacing: 0; font-size: 12px; border-radius: 999px;
+  border: 1px solid var(--line); background: var(--surface); color: var(--ink); padding: 6px 14px;
+}
+.filter-btn:hover { border-color: var(--brand-text); }
+.filter-btn.active, .filter-btn.active:hover { background: var(--brand); border-color: var(--brand); color: #fff; font-weight: 700; }
+.filter-btn.active .sub-badge { background: #fff; color: #8f0101; }
+.grouping-toggle { border-radius: 999px; }
+.sort-label, .location-sub, .stats-bar { letter-spacing: 0; text-transform: none; }
+.sort-label, .sort-select { font-size: 12px; }
+.sort-select option { background: var(--surface); color: var(--ink); }
+.stats-bar { font-size: 12px; }
+@media (max-width: 767px) { .sort-select { border-radius: 999px; padding-left: 16px; } }
+
+/* :root outranks the rules auth-ui.js injects after this file */
+:root .login-modal input[type=password], :root .login-modal input[type=text] { border-radius: 10px; background: var(--surface); }
+.edit-field input, .edit-field textarea, .field-input, .field-textarea, .tm-form input, .tm-form select, .tm-row select,
+.editor-title-input, .editor-subtitle-input { border-radius: 10px; }
+::placeholder { color: var(--faint); opacity: 1; }
+
+/* ── Ranking and comparison screens stay dark in both modes; keep their small text readable ── */
+.ov-header-sub, .ov-stop-btn, .ov-loading-text, .ov-done-sub, .triage-progress-label, .triage-card-artist, .triage-card-meta, .triage-skip,
+.triage-hint, .placement-tier-strip, .pl-card-artist, .pl-vs-label, .pl-same-btn, .placement-result-msg:not(.win):not(.tie), .compare-instruction,
+.compare-card-artist, .compare-card-tag, .compare-card-elo, .vs-label, .same-btn, .compare-result-msg:not(.win):not(.tie), .compare-done-sub,
+.compare-loading-text { color: #b8afa3; }
+.placement-result-msg.win, .compare-result-msg.win { color: #85d6a5; }
+.placement-result-msg.tie, .compare-result-msg.tie { color: #f0c060; }
+
+/* ── Blog editor (Quill ships its own light colors) ── */
+.ql-snow .ql-picker-options, .ql-snow .ql-tooltip { background: var(--surface); color: var(--ink); border-color: var(--line-strong) !important; box-shadow: none; }
+.ql-snow .ql-tooltip input[type=text] { background: var(--surface); color: var(--ink); border-color: var(--line-strong); }
+.ql-container.ql-snow { background: var(--surface); }
+/* Text pasted into posts often carries a fixed black or white background that would vanish in dark mode */
+:root[data-theme="dark"] :is(.post-content, .ql-editor) :is([style*="color"], font[color]):not(a) { color: inherit !important; background-color: transparent !important; }
