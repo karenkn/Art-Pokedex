@@ -507,7 +507,6 @@
   let currentAnalysisBase64 = null; // smaller copy sent to Claude only (fewer input tokens)
   const ANALYSIS_PX    = 1280;
   let currentMediaType = 'image/jpeg';
-  let currentId        = null;
   const PAGE_LOAD_TIME = Date.now();
 
   // aiBaseline: values set by the last AI run — used to detect manual edits.
@@ -612,7 +611,6 @@
       return;
     }
     currentFile = file;
-    currentId   = crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(36).slice(2);
     currentMediaType = 'image/jpeg'; // always JPEG after compressAndConvert runs
     // Show a preview while analysing — works for JPEG/PNG/WebP on all browsers,
     // and for HEIC on iOS/macOS Safari where those files originate.
@@ -842,7 +840,7 @@
     showState('Submitting');
     try {
       const payload = {
-        id: currentId, name: currentFile ? currentFile.name : 'photo.jpg', thumbnail: currentBase64,
+        name: currentFile ? currentFile.name : 'photo.jpg', thumbnail: currentBase64,
         paintingName: document.getElementById('fPaintingName').value.trim(),
         artist:       document.getElementById('fArtist').value.trim(),
         location:     document.getElementById('fLocation').value.trim(),

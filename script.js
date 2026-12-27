@@ -1634,9 +1634,18 @@ function renderSubmissions(container) {
     <div style="display:flex; flex-direction:column; gap:16px; padding-bottom:40px;">
       ${submissions.map(submissionCard).join('')}
     </div>`;
+  container.onclick = event => {
+    const button = event.target.closest('[data-submission-action]');
+    if (!button) return;
+    const id = button.dataset.submissionId;
+    if (!id) return;
+    if (button.dataset.submissionAction === 'approve') approveSubmission(id);
+    if (button.dataset.submissionAction === 'reject') rejectSubmission(id);
+  };
 }
 
 function submissionCard(s) {
+  const safeId = escHtml(s.id);
   const thumb = s.thumbnail ? `data:image/jpeg;base64,${s.thumbnail}` : '';
   const conf  = s.confidence != null ? s.confidence : '–';
   const confPct = s.confidence != null ? s.confidence + '%' : '0%';
@@ -1650,7 +1659,7 @@ function submissionCard(s) {
     return d.toLocaleDateString();
   })();
 
-  return `<div id="subcard-${s.id}" class="sub-card" style="
+  return `<div id="subcard-${safeId}" class="sub-card" style="
     background:#fff; border-radius:12px; border:1px solid #e0dbd5;
     display:grid; overflow:hidden;
     box-shadow:0 1px 4px rgba(0,0,0,0.06);">
@@ -1696,13 +1705,13 @@ function submissionCard(s) {
 
       <!-- Action buttons -->
       <div style="display:flex; gap:10px; margin-top:auto;">
-        <button onclick="approveSubmission('${s.id}')"
+        <button type="button" data-submission-action="approve" data-submission-id="${safeId}"
           style="flex:1; padding:9px; background:#8f0101; color:#fff; border:none; border-radius:8px;
                  font-size:13px; font-weight:600; font-family:inherit; cursor:pointer; transition:background .2s;"
           onmouseover="this.style.background='#7a0101'" onmouseout="this.style.background='#8f0101'">
           ✓ Approve & Add to Gallery
         </button>
-        <button onclick="rejectSubmission('${s.id}')"
+        <button type="button" data-submission-action="reject" data-submission-id="${safeId}"
           style="padding:9px 16px; background:none; color:#999; border:1.5px solid #d4cfc9;
                  border-radius:8px; font-size:13px; font-weight:500; font-family:inherit; cursor:pointer; transition:all .2s;"
           onmouseover="this.style.borderColor='#c0392b';this.style.color='#c0392b'"
@@ -1718,7 +1727,7 @@ async function approveSubmission(id) {
   const card = document.getElementById('subcard-' + id);
   if (card) card.style.opacity = '0.5';
   try {
-    const res = await fetch(`${serverUrl}/api/submissions/${id}`, {
+    const res = await fetch(`${serverUrl}/api/submissions/${encodeURIComponent(id)}`, {
       method: 'PATCH',
       headers: authHeaders(),
       body: JSON.stringify({ action: 'approve' })
@@ -1743,7 +1752,7 @@ async function rejectSubmission(id) {
   const card = document.getElementById('subcard-' + id);
   if (card) card.style.opacity = '0.5';
   try {
-    const res = await fetch(`${serverUrl}/api/submissions/${id}`, {
+    const res = await fetch(`${serverUrl}/api/submissions/${encodeURIComponent(id)}`, {
       method: 'PATCH',
       headers: authHeaders(),
       body: JSON.stringify({ action: 'reject' })

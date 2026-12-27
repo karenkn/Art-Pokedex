@@ -5,6 +5,7 @@ const jwt         = require('jsonwebtoken');
 const rateLimit   = require('express-rate-limit');
 const compression = require('compression');
 const { Pool }    = require('pg');
+const crypto      = require('crypto');
 const ArtPrompts  = require('./prompts.js');   // the same prompts the website uses; the server builds public analysis requests from them
 
 const app = express();
@@ -967,7 +968,7 @@ app.post('/api/analyze', analyzeGate, async (req, res) => {
 // ── POST /api/submit — public (rate-limited): submit a photo for review ───────
 app.post('/api/submit', publicRateLimit(submitLimit), async (req, res) => {
   const {
-    id, name, thumbnail,
+    name, thumbnail,
     paintingName, artist, location, country, style, medium, period,
     confidence, description, artistHint,
     submitterName, submitterEmail, note,
@@ -998,7 +999,7 @@ app.post('/api/submit', publicRateLimit(submitLimit), async (req, res) => {
   if (typeof submitterEmail !== 'string' || !submitterEmail.includes('@') || !submitterEmail.includes('.')) {
     return res.status(400).json({ error: 'Please provide a valid email address.' });
   }
-  if (!id || !thumbnail) {
+  if (!thumbnail) {
     return res.status(400).json({ error: 'Photo data is required.' });
   }
   // Thumbnail size cap: client now compresses to ≤1920 px JPEG before upload,
@@ -1009,6 +1010,7 @@ app.post('/api/submit', publicRateLimit(submitLimit), async (req, res) => {
   // Field length caps (prevents oversized payloads that slip under the 25 MB JSON limit)
   const clean = s => (typeof s === 'string' ? s : '');
   const trunc  = (s, n) => clean(s).slice(0, n);
+  const submissionId = crypto.randomUUID();
 
   try {
     await pool.query(
@@ -1019,7 +1021,7 @@ app.post('/api/submit', publicRateLimit(submitLimit), async (req, res) => {
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,'pending')
        ON CONFLICT (id) DO NOTHING`,
       [
-        trunc(id, 128),      trunc(name, 255), thumbnail,
+         submissionId,        trunc(name, 255), thumbnail,
         trunc(paintingName, 500), trunc(artist, 300),
         trunc(location, 300),     trunc(country, 100),
         trunc(style, 200),        trunc(medium, 200),
@@ -1054,6 +1056,9 @@ app.patch('/api/submissions/:id', authenticate, async (req, res) => {
   const { action } = req.body;
   if (action !== 'approve' && action !== 'reject') {
     return res.status(400).json({ error: "action must be 'approve' or 'reject'." });
+  }
+  if (!/^[A-Za-z0-9_-]{1,128}$/.test(req.params.id)) {
+    return res.status(400).json({ error: 'Invalid submission ID.' });
   }
   try {
     if (action === 'approve') {
