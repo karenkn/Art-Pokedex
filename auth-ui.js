@@ -4,7 +4,10 @@
 //   Auth.role()    → 'superadmin' | 'editor' | null (logged out)
 //   Auth.name()    → username ('admin' for the main admin login)
 //   Auth.isSuper() → true for super admins
-//   Auth.apply()   → shows elements marked class="super-only" only to super admins
+//   Auth.apply()   → shows elements marked class="super-only" only to super admins and "logged-out-only"
+//                    only to visitors, and updates the header button (class="admin-session-btn")
+// Visitors never see the header button: logging in happens on admin.html. If a session ends while a page is
+// open, the button becomes "Log in again" and opens the pop-up, so unsaved work on that page isn't lost.
 (function () {
   function payload() {
     try {
@@ -14,6 +17,7 @@
       return (p.exp && p.exp * 1000 > Date.now()) ? p : null;
     } catch (_) { return null; }
   }
+  let wasLoggedIn = false;
   const Auth = {
     payload,
     role() { const p = payload(); return !p ? null : (p.role === 'admin' ? 'superadmin' : p.role); },   // old tokens = main admin
@@ -22,6 +26,14 @@
     apply() {
       const show = Auth.isSuper();
       document.querySelectorAll('.super-only').forEach(el => { el.style.display = show ? '' : 'none'; });
+      const loggedIn = !!Auth.role();
+      wasLoggedIn = wasLoggedIn || loggedIn;
+      document.querySelectorAll('.logged-out-only').forEach(el => { el.style.display = loggedIn ? 'none' : ''; });
+      document.querySelectorAll('.admin-session-btn').forEach(el => {
+        el.style.display = wasLoggedIn ? '' : 'none';
+        el.textContent = loggedIn ? `Log out (${Auth.name()})` : 'Log in again';
+        el.classList.toggle('logged-in', loggedIn);
+      });
     }
   };
   window.Auth = Auth;

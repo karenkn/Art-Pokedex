@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="robots" content="noindex" />
+  <title>Admin Login, Art Pokédex</title>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="theme.css" />
+  <style>
+    .ad-wrap { display: flex; justify-content: center; padding: clamp(32px, 10vh, 96px) 16px; }
+    .ad-wrap .login-modal { width: 380px; max-width: 100%; box-shadow: 0 5px 0 var(--card-shadow); }
+    .ad-wrap h1 { font-size: 24px; font-weight: 800; letter-spacing: -0.4px; margin: 0 0 6px; }
+    .ad-wrap label { display: block; font-size: 12px; font-weight: 600; margin-bottom: 5px; }
+    .ad-links { display: grid; gap: 8px; margin-bottom: 16px; }
+    .ad-links a { padding: 11px 14px; border: 1px solid var(--line); border-radius: 12px; color: var(--ink); text-decoration: none; font-size: 14px; font-weight: 600; }
+    .ad-links a:hover { border-color: var(--brand-text); color: var(--brand-text); }
+  </style>
+  <script src="theme.js"></script>
+</head>
+<body>
+
+<header>
+  <a href="index.html" class="header-logo">
+    <img src="pokedex_pixel_art_palette_repositioned.svg" style="width:30px" alt="">
+    <span class="logo-text">Art Pokédex</span>
+    <span class="logo-sub">✦ An Inventory of Art in the Wild</span>
+  </a>
+  <nav class="header-nav">
+    <a href="index.html">Collection</a>
+    <a href="top-works.html">Top Works</a>
+    <a href="blog.html">Design &amp; Process</a>
+    <a href="model-quality.html">Model Quality</a>
+    <a href="team.html" class="super-only" style="display:none">Team</a>
+    <a href="submit.html">Submit a Photo</a>
+  </nav>
+  <button type="button" class="theme-toggle" id="themeToggle" onclick="Theme.toggle()" aria-label="Switch to dark mode">
+    <svg class="icon-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z"/></svg>
+    <svg class="icon-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg>
+  </button>
+  <button class="header-hamburger" onclick="document.getElementById('headerMobileMenu').classList.toggle('open')" aria-label="Menu">☰</button>
+</header>
+<div class="header-mobile-menu" id="headerMobileMenu">
+  <a href="index.html">Collection</a>
+  <a href="top-works.html">Top Works</a>
+  <a href="blog.html">Design &amp; Process</a>
+  <a href="model-quality.html">Model Quality</a>
+  <a href="team.html" class="super-only" style="display:none">Team</a>
+  <a href="submit.html">Submit a Photo</a>
+</div>
+
+<main class="ad-wrap">
+  <form class="login-modal logged-out-only" id="loginForm">
+    <h1>Admin Login</h1>
+    <p>For the people who look after this collection.</p>
+    <div class="login-error" id="loginError" role="alert"></div>
+    <label for="username">Username</label>
+    <input type="text" id="username" name="username" placeholder="Leave blank for main admin" autocomplete="username" autocapitalize="none" spellcheck="false" />
+    <label for="password">Password</label>
+    <input type="password" id="password" name="password" autocomplete="current-password" required />
+    <div class="login-modal-actions">
+      <button type="submit" class="login-submit-btn" id="loginBtn">Log in</button>
+    </div>
+  </form>
+
+  <div class="login-modal" id="loggedIn" style="display:none">
+    <h1>You’re logged in</h1>
+    <p>Signed in as <strong id="who"></strong>. Admin tools now show on each page.</p>
+    <div class="ad-links">
+      <a href="index.html">Collection</a>
+      <a href="top-works.html">Top Works</a>
+      <a href="blog.html">Design &amp; Process</a>
+      <a href="model-quality.html">Model Quality</a>
+      <a href="team.html" class="super-only" style="display:none">Team</a>
+    </div>
+    <button type="button" class="login-cancel-btn" id="logoutBtn">Log out</button>
+  </div>
+</main>
+
+<script src="auth-ui.js"></script>
+<script src="mobile-ux.js"></script>
+<script>
+const SERVER_URL = 'https://art-pokedex-production.up.railway.app';
+// Where to go after logging in: only pages listed here, so a crafted link can't send people elsewhere
+const NEXT_PAGES = { blog: 'blog.html' };
+const params = new URLSearchParams(location.search);
+const nextPage = Object.hasOwn(NEXT_PAGES, params.get('next')) ? NEXT_PAGES[params.get('next')] : 'index.html';
+
+function show() {
+  Auth.apply();
+  document.getElementById('loggedIn').style.display = Auth.role() ? '' : 'none';
+  document.getElementById('who').textContent = Auth.name();
+}
+
+document.getElementById('loginForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const errEl = document.getElementById('loginError');
+  const btn = document.getElementById('loginBtn');
+  const fail = msg => { errEl.textContent = msg; errEl.style.display = 'block'; };
+  errEl.style.display = 'none';
+  btn.disabled = true;
+  try {
+    const res = await fetch(`${SERVER_URL}/api/login`, {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ username: document.getElementById('username').value.trim(), password: document.getElementById('password').value })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.token) return fail(data.error || 'Login failed.');
+    try { localStorage.setItem('adminToken', data.token); }
+    catch (_) { return fail('Your browser is blocking site storage, so the login can’t be saved.'); }
+    location.href = nextPage;
+  } catch (_) {
+    fail('Could not reach the server. Please try again.');
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+document.getElementById('logoutBtn').addEventListener('click', () => {
+  try { localStorage.removeItem('adminToken'); } catch (_) {}
+  show();
+});
+window.addEventListener('storage', show);
+window.addEventListener('pageshow', show);
+
+document.addEventListener('click', e => {
+  if (!e.target.closest('#headerMobileMenu') && !e.target.closest('.header-hamburger')) document.getElementById('headerMobileMenu').classList.remove('open');
+});
+</script>
+</body>
+</html>

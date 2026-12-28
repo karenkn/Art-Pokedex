@@ -418,6 +418,7 @@
   <style>@media (min-width: 768px) and (max-width: 1100px) { .header-nav { gap: 14px; } .logo-sub { display: none !important; } } /* room for the extra nav link */</style>
   <link rel="stylesheet" href="theme.css" />
   <script src="theme.js"></script>
+  <script src="auth-ui.js"></script>
 </head>
 <body>
 
@@ -434,7 +435,7 @@
     <a href="model-quality.html">Model Quality</a>
     <a href="team.html" class="super-only" style="display:none">Team</a>
     <a href="submit.html">Submit a Photo</a>
-    <button class="admin-btn" id="adminBtn" onclick="toggleAdminLogin()">🔒 Admin</button>
+    <button class="admin-btn admin-session-btn" id="adminBtn" onclick="toggleAdminLogin()" style="display:none">Log out</button>
   </nav>
   <button type="button" class="theme-toggle" id="themeToggle" onclick="Theme.toggle()" aria-label="Switch to dark mode">
     <svg class="icon-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z"/></svg>
@@ -449,7 +450,7 @@
   <a href="model-quality.html">Model Quality</a>
   <a href="team.html" class="super-only" style="display:none">Team</a>
   <a href="submit.html">Submit a Photo</a>
-  <button onclick="toggleAdminLogin(); document.getElementById('headerMobileMenu').classList.remove('open')">🔒 Admin Login</button>
+  <button class="admin-session-btn" onclick="toggleAdminLogin(); document.getElementById('headerMobileMenu').classList.remove('open')" style="display:none">Log out</button>
 </div>
 
 <!-- Login Modal -->
@@ -485,6 +486,7 @@
     <div id="postList">
       <div class="loading-msg">Loading posts…</div>
     </div>
+    <p class="admin-link logged-out-only"><a href="admin.html?next=blog">Admin</a></p>
   </div>
 
   <!-- ── Single post view ── -->
@@ -539,6 +541,7 @@ const serverUrl = 'https://art-pokedex-production.up.railway.app';
 // ─────────────────────────────────────────────────────────────────────────────
 let adminToken    = null;
 let posts         = [];
+let postsLoaded   = false;
 let editingPostId = null;
 let currentPostId = null;
 let isPublished   = true;
@@ -644,9 +647,6 @@ async function submitLogin() {
 
 function updateAdminUI() {
   const isAdmin = !!adminToken;
-  const btn = document.getElementById('adminBtn');
-  btn.textContent = isAdmin ? ('🔓 ' + Auth.name() + ' (Logout)') : '🔒 Admin Login';
-  btn.classList.toggle('logged-in', isAdmin);
   Auth.apply();
   document.getElementById('adminToolbar').classList.toggle('visible', isAdmin);
   if (!isAdmin && reordering) toggleReorder();
@@ -665,10 +665,12 @@ async function loadPosts() {
   } catch {
     posts = [];
   }
+  postsLoaded = true;
   renderPostList();
 }
 
 function renderPostList() {
+  if (!postsLoaded) return;   // keep "Loading posts…" until the first load finishes
   const container = document.getElementById('postList');
   if (!posts.length) {
     container.innerHTML = `<div class="empty-state">
@@ -1070,7 +1072,6 @@ document.addEventListener('click', e => {
   }
 });
 </script>
-<script src="auth-ui.js"></script>
 <script src="mobile-ux.js"></script>
 </body>
 </html>

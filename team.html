@@ -60,7 +60,7 @@
     <a href="model-quality.html">Model Quality</a>
     <a href="team.html" class="active super-only" style="display:none">Team</a>
     <a href="submit.html">Submit a Photo</a>
-    <button class="admin-btn" id="adminBtn" onclick="toggleAdminLogin()">🔒 Admin</button>
+    <button class="admin-btn admin-session-btn" id="adminBtn" onclick="toggleAdminLogin()" style="display:none">Log out</button>
   </nav>
   <button type="button" class="theme-toggle" id="themeToggle" onclick="Theme.toggle()" aria-label="Switch to dark mode">
     <svg class="icon-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z"/></svg>
@@ -75,7 +75,7 @@
   <a href="model-quality.html">Model Quality</a>
   <a href="team.html" class="active super-only" style="display:none">Team</a>
   <a href="submit.html">Submit a Photo</a>
-  <button onclick="toggleAdminLogin(); document.getElementById('headerMobileMenu').classList.remove('open')">🔒 Admin Login</button>
+  <button class="admin-session-btn" onclick="toggleAdminLogin(); document.getElementById('headerMobileMenu').classList.remove('open')" style="display:none">Log out</button>
 </div>
 
 <!-- Login Modal -->
@@ -121,11 +121,6 @@ const ROLE_LABELS = { superadmin: 'Super admin', editor: 'Editor' };
 // ── Login ───────────────────────────────────────────────────────────────────
 function updateAdminUI() {
   const on = !!adminToken;
-  const btn = document.getElementById('adminBtn');
-  btn.textContent = on ? ('🔓 ' + Auth.name() + ' (Logout)') : '🔒 Admin Login';
-  btn.classList.toggle('logged-in', on);
-  const mob = document.querySelector('#headerMobileMenu button');
-  if (mob) mob.textContent = on ? '🔓 Logout' : '🔒 Admin Login';
   Auth.apply();
   if (!on) showGate('Super admin only', 'Log in as a super admin to manage the team.', true);
   else if (!Auth.isSuper()) showGate('Super admin only', 'Your account is an editor, so it can add and edit photos but can’t manage logins.', false);

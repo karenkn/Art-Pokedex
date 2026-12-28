@@ -29,7 +29,7 @@
     <a href="model-quality.html">Model Quality</a>
     <a href="team.html" class="super-only" style="display:none">Team</a>
     <a href="submit.html">Submit a Photo</a>
-    <button class="admin-btn" id="adminBtn" onclick="toggleAdminLogin()">🔒 Admin</button>
+    <button class="admin-btn admin-session-btn" id="adminBtn" onclick="toggleAdminLogin()" style="display:none">Log out</button>
   </nav>
   <button type="button" class="theme-toggle" id="themeToggle" onclick="Theme.toggle()" aria-label="Switch to dark mode">
     <svg class="icon-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z"/></svg>
@@ -44,7 +44,7 @@
   <a href="model-quality.html">Model Quality</a>
   <a href="team.html" class="super-only" style="display:none">Team</a>
   <a href="submit.html">Submit a Photo</a>
-  <button onclick="toggleAdminLogin(); document.getElementById('headerMobileMenu').classList.remove('open')">🔒 Admin Login</button>
+  <button class="admin-session-btn" onclick="toggleAdminLogin(); document.getElementById('headerMobileMenu').classList.remove('open')" style="display:none">Log out</button>
 </div>
 
 <!-- Login Modal -->

@@ -165,6 +165,10 @@ header :focus-visible, .header-mobile-menu :focus-visible { outline-color: #fff;
 .placement-result-msg.win, .compare-result-msg.win { color: #85d6a5; }
 .placement-result-msg.tie, .compare-result-msg.tie { color: #f0c060; }
 
+.admin-link { margin-top: 40px; text-align: center; font-size: 12px; }
+.admin-link a { color: var(--faint); text-decoration: none; padding: 12px; }
+.admin-link a:hover { color: var(--ink); text-decoration: underline; }
+
 /* ── Blog editor (Quill ships its own light colors) ── */
 .ql-snow .ql-picker-options, .ql-snow .ql-tooltip { background: var(--surface); color: var(--ink); border-color: var(--line-strong) !important; box-shadow: none; }
 .ql-snow .ql-tooltip input[type=text] { background: var(--surface); color: var(--ink); border-color: var(--line-strong); }

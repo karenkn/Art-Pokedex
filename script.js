@@ -107,9 +107,6 @@ function toggleAdminTools() {
 
 function updateAdminUI() {
   const isAdmin = !!adminToken;
-  const btn = document.getElementById('adminBtn');
-  btn.textContent = isAdmin ? ('🔓 ' + Auth.name() + ' (Logout)') : '🔒 Admin Login';
-  btn.classList.toggle('logged-in', isAdmin);
 
   // Show / hide admin-only controls
   document.querySelectorAll('.admin-only').forEach(el => {
