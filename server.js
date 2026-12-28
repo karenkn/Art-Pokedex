@@ -1430,8 +1430,12 @@ app.get('/api/corrections.csv', authenticate, async (_req, res) => {
   }
 });
 
-async function buildQuality() {
+async function buildQuality(promptVersion = null) {
   try {
+    const normalizeVersionSql = column => `(CASE WHEN ${column} IS NULL OR trim(${column}) = '' OR lower(trim(${column})) = 'unknown' THEN 'v1' ELSE lower(trim(${column})) END)`;
+    const photoVersion = normalizeVersionSql('prompt_version');
+    const ratingVersion = normalizeVersionSql('d.prompt_version');
+    const correctionPhotoVersion = normalizeVersionSql('p.prompt_version');
     // Reconciliation of every photo in the gallery:
     //   gallery = community + verified + unverified
     // `legacy` = verified photos whose baseline is their values when tracking began (they were hand-edited before then).
@@ -1442,7 +1446,8 @@ async function buildQuality() {
               COUNT(*) FILTER (WHERE NOT COALESCE(user_submitted, FALSE) AND COALESCE(verified, FALSE))::int AS verified,
               COUNT(*) FILTER (WHERE NOT COALESCE(user_submitted, FALSE) AND NOT COALESCE(verified, FALSE))::int AS unverified,
               COUNT(*) FILTER (WHERE NOT COALESCE(user_submitted, FALSE) AND NOT COALESCE(verified, FALSE) AND COALESCE(manually_edited, FALSE))::int AS unverified_edited
-         FROM photos`)).rows[0] || {};
+         FROM photos
+        WHERE ($1::text IS NULL OR ${photoVersion} = $1)`, [promptVersion])).rows[0] || {};
     const counts = { total: (rc.verified || 0) + (rc.unverified || 0), verified: rc.verified || 0, measurable: rc.verified || 0, legacy: rc.legacy || 0 };
     const recon = { gallery: rc.gallery || 0, community: rc.community || 0, legacy: rc.legacy || 0,
                     verified: rc.verified || 0, unverified: rc.unverified || 0, unverifiedEdited: rc.unverified_edited || 0 };
@@ -1450,7 +1455,14 @@ async function buildQuality() {
     // Accuracy: compare the AI's original answer to the final (verified) value
     const rows = (await pool.query(
       `SELECT ai_original, manually_edited, painting_name, artist, style, period, location, confidence, ai_confidence, prompt_version, verified_by
-         FROM photos WHERE verified AND NOT COALESCE(user_submitted, FALSE)`)).rows;
+         FROM photos
+        WHERE verified AND NOT COALESCE(user_submitted, FALSE)
+          AND ($1::text IS NULL OR ${photoVersion} = $1)`, [promptVersion])).rows;
+    const versionRows = (await pool.query(
+      `SELECT DISTINCT ${photoVersion} AS version
+         FROM photos
+        WHERE NOT COALESCE(user_submitted, FALSE)
+        ORDER BY version`)).rows;
     const col = { paintingName: 'painting_name', artist: 'artist', style: 'style', period: 'period', location: 'location' };
     const fields = {}, ver = {};
     const conf = { low: { n: 0, ok: 0 }, mid: { n: 0, ok: 0 }, high: { n: 0, ok: 0 } };
@@ -1483,7 +1495,7 @@ async function buildQuality() {
       if (all) fullyRight++;
       if (all) pk.unchanged++; else pk.corrected++;
       // Every photo so far was made with the first prompt, so unlabeled ones count as Version 1
-      const k = (!r.prompt_version || r.prompt_version === 'unknown') ? 'v1' : r.prompt_version;
+      const k = !r.prompt_version || String(r.prompt_version).trim().toLowerCase() === 'unknown' ? 'v1' : String(r.prompt_version).trim().toLowerCase();
       ver[k] = ver[k] || { version: k, photos: 0, fullyRight: 0 };
       ver[k].photos++; if (all) ver[k].fullyRight++;
       const lt = locTypes[classifyLocation(r.location)];      // by the photo's final (verified) location
@@ -1502,10 +1514,11 @@ async function buildQuality() {
 
     // Corrections: aggregated by field, type, source and week
     const cor = (await pool.query(
-      `SELECT field, ai_value, human_value, source, user_name
-         FROM corrections
-        WHERE source IN ('edit','normalize') AND field = ANY($1) AND ai_value IS DISTINCT FROM human_value`,
-      [QUALITY_FIELDS])).rows;
+      `SELECT c.field, c.ai_value, c.human_value, c.source, c.user_name
+         FROM corrections c LEFT JOIN photos p ON p.id = c.photo_id
+        WHERE c.source IN ('edit','normalize') AND c.field = ANY($1) AND c.ai_value IS DISTINCT FROM c.human_value
+          AND ($2::text IS NULL OR ${correctionPhotoVersion} = $2)`,
+      [QUALITY_FIELDS, promptVersion])).rows;
     const byField = {}, byType = { format: 0, filled: 0, different: 0 }, typeByField = {};
     for (const c of cor) {
       const t = classifyCorrection(c.field, c.ai_value, c.human_value);
@@ -1518,7 +1531,11 @@ async function buildQuality() {
     // Photos changed by the Normalize tools
     const norm = (await pool.query(
       `SELECT COUNT(DISTINCT photo_id)::int AS n FROM corrections
-        WHERE source = 'normalize' AND field = ANY($1) AND ai_value IS DISTINCT FROM human_value`, [QUALITY_FIELDS])).rows[0];
+         WHERE source = 'normalize' AND field = ANY($1) AND ai_value IS DISTINCT FROM human_value
+           AND ($2::text IS NULL OR photo_id IN (
+             SELECT id FROM photos
+              WHERE ${photoVersion} = $2
+           ))`, [QUALITY_FIELDS, promptVersion])).rows[0];
     if (norm && norm.n) person('__normalize').corrected = norm.n;
     // AI description quality, from the rating history. `original` = the AI's first text, `regenerated` = Re-analyze output
     // saved unchanged; hand-edited text is left out. Ratings stay counted after the description is later changed.
@@ -1528,10 +1545,13 @@ async function buildQuality() {
     const dqRows = (await pool.query(
       `SELECT d.rating AS r, d.source, d.prompt_version, d.confidence AS regen_confidence, p.ai_confidence, p.confidence
          FROM description_ratings d JOIN photos p ON p.id = d.photo_id
-        WHERE d.source IN ('original', 'regenerated') AND NOT COALESCE(p.user_submitted, FALSE)`)).rows;
+        WHERE d.source IN ('original', 'regenerated') AND NOT COALESCE(p.user_submitted, FALSE)
+          AND ($1::text IS NULL OR d.source = 'regenerated'
+            OR ${ratingVersion} = $1)`,
+      [promptVersion])).rows;
     for (const r of dqRows) {
       if (!['good', 'ok', 'bad'].includes(r.r)) continue;
-      const vk = (!r.prompt_version || r.prompt_version === 'unknown') ? 'v1' : r.prompt_version;
+      const vk = !r.prompt_version || String(r.prompt_version).trim().toLowerCase() === 'unknown' ? 'v1' : String(r.prompt_version).trim().toLowerCase();
       const versions = r.source === 'original' ? dq.byVersion : dq.byRegenVersion;
       const buckets = [versions[vk] = versions[vk] || { version: vk, ...blank() }];
       if (r.source === 'original') buckets.push(dq.total);
@@ -1557,6 +1577,7 @@ async function buildQuality() {
     return ({
       ...counts, recon, fields, fullyRight,
       correctionTotal: cor.length, descriptionQuality, byField, byType, byUser, byLocationType: LOCATION_TYPES.map(k => locTypes[k]), typeByField, confidence: conf, confidenceFallback: confFallback,
+      promptVersions: versionRows.map(r => r.version).sort((x, y) => String(x).localeCompare(String(y), undefined, { numeric: true })),
       byVersion: Object.values(ver).sort((x, y) => String(x.version).localeCompare(String(y.version), undefined, { numeric: true }))
     });
   } catch (err) {
@@ -1566,8 +1587,20 @@ async function buildQuality() {
 }
 
 // Admin: the full dashboard data (includes each reviewer's username and role)
-app.get('/api/quality', authenticate, async (_req, res) => {
-  try { res.json(await buildQuality()); }
+function parseQualityVersion(req, res) {
+  const raw = req.query.version;
+  if (raw === undefined || raw === 'all') return null;
+  if (typeof raw !== 'string' || !/^[a-z0-9][a-z0-9._-]{0,39}$/i.test(raw)) {
+    res.status(400).json({ error: 'Invalid prompt version.' });
+    return undefined;
+  }
+  return raw.toLowerCase();
+}
+
+app.get('/api/quality', authenticate, async (req, res) => {
+  const promptVersion = parseQualityVersion(req, res);
+  if (promptVersion === undefined) return;
+  try { res.json(await buildQuality(promptVersion)); }
   catch (err) { res.status(500).json({ error: err.message }); }
 });
 
@@ -1604,6 +1637,7 @@ function publicQuality(q) {
     byLocationType: (q.byLocationType || []).map(l => ({ type: l.type, verified: num(l.verified), unchanged: num(l.unchanged), corrected: num(l.corrected) })),
     confidence: q.confidence || {}, confidenceFallback: num(q.confidenceFallback),
     byVersion: (q.byVersion || []).map(v => ({ version: v.version, photos: num(v.photos), fullyRight: num(v.fullyRight) })),
+    promptVersions: (q.promptVersions || []).filter(v => /^[a-z0-9][a-z0-9._-]{0,39}$/i.test(String(v))),
     descriptionQuality: (() => {
       const d = q.descriptionQuality || {}, one = o => ({ n: num(o && o.n), good: num(o && o.good), ok: num(o && o.ok), bad: num(o && o.bad) });
       const bands = b => ({ low: one(b && b.low), mid: one(b && b.mid), high: one(b && b.high) });
@@ -1619,14 +1653,21 @@ function publicQuality(q) {
   };
 }
 const publicQualityLimit = rateLimit({ windowMs: 60 * 1000, max: 30, standardHeaders: true, legacyHeaders: false, message: { error: 'Too many requests.' } });
-let publicQualityCache = { at: 0, data: null };
-app.get('/api/quality/public', publicQualityLimit, async (_req, res) => {
+const publicQualityCache = new Map();
+app.get('/api/quality/public', publicQualityLimit, async (req, res) => {
+  const promptVersion = parseQualityVersion(req, res);
+  if (promptVersion === undefined) return;
   try {
-    if (!publicQualityCache.data || Date.now() - publicQualityCache.at > 5 * 60 * 1000) {      // recompute at most every 5 minutes
-      publicQualityCache = { at: Date.now(), data: publicQuality(await buildQuality()) };
+    for (const [key, entry] of publicQualityCache) {
+      if (Date.now() - entry.at > 5 * 60 * 1000) publicQualityCache.delete(key);
+    }
+    const cacheKey = promptVersion || 'all';
+    const cached = publicQualityCache.get(cacheKey);
+    if (!cached || Date.now() - cached.at > 5 * 60 * 1000) {      // recompute at most every 5 minutes
+      publicQualityCache.set(cacheKey, { at: Date.now(), data: publicQuality(await buildQuality(promptVersion)) });
     }
     res.set('Cache-Control', 'public, max-age=300');
-    res.json(publicQualityCache.data);
+    res.json(publicQualityCache.get(cacheKey).data);
   } catch (err) {
     res.status(500).json({ error: 'Could not load model quality.' });
   }
