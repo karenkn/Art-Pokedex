@@ -1440,3 +1440,12 @@ body.select-mode .photo-card.selected {
 .welcome-close:hover { background: var(--track); color: var(--ink-2); }
 @media (pointer: coarse) { .welcome-close { width: 44px; height: 44px; margin: -8px -10px 0 0; } }
 .stats-bar { font-size: 11px; }
+
+/* ── Countries list under the stats bar ── */
+.stat-link { border: none; background: none; padding: 0; font: inherit; letter-spacing: inherit; color: inherit; cursor: pointer; text-decoration: underline dotted #bbb; text-underline-offset: 3px; }
+.stat-link:hover strong { color: #8f0101; }
+.country-list { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px clamp(16px, 4vw, 48px); background: #f7f4f0; border-bottom: 1px solid #ddd8d0; }
+.country-chip { font-size: 12px; color: #555; background: #fff; border: 1px solid #e0dbd5; border-radius: 20px; padding: 3px 10px; }
+.country-chip b { color: #8f0101; font-weight: 600; margin-left: 2px; }
+@media (pointer: coarse) { .stat-link { min-height: 32px; } }
+body.photo-page-open .country-list { display: none !important; }
