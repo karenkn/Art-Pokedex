@@ -3,7 +3,7 @@
 
 :root {
   color-scheme: light;
-  --font: 'Plus Jakarta Sans', 'Segoe UI', system-ui, sans-serif;
+  --font: 'Nunito', Verdana, system-ui, sans-serif;
 
   --page: #f0ede8;      --surface: #ffffff;   --surface-alt: #f7f4f0;  --track: #e8e3dc;
   --glass: rgba(255, 255, 255, 0.96);
@@ -83,6 +83,13 @@ header :focus-visible, .header-mobile-menu :focus-visible { outline-color: #fff;
 @media (max-width: 767px) {
   .theme-toggle { margin-left: auto; }
   .header-hamburger { margin-left: 0; }
+}
+/* Logged in, the header also holds Team and Log out: drop the tagline to make room, and use the ☰ menu on small tablets */
+@media (max-width: 1300px) { header:has(.admin-btn:not([style*="none"])) .logo-sub { display: none; } }
+@media (max-width: 960px) {
+  header:has(.admin-btn:not([style*="none"])) .header-nav { display: none; }
+  header:has(.admin-btn:not([style*="none"])) .header-hamburger { display: flex; align-items: center; margin-left: 0; }
+  header:has(.admin-btn:not([style*="none"])) .theme-toggle { margin-left: auto; }
 }
 @media (pointer: coarse) { .theme-toggle { width: 44px; height: 44px; } }
 
