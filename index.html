@@ -118,10 +118,12 @@
 <div class="stats-bar">
   <span><strong id="totalCount">0</strong> <span id="totalLabel">works</span></span>
   <span><strong id="locationCount">0</strong> <span id="locationLabel">places</span></span>
-  <span><strong id="countryCount">0</strong> <span id="countryLabel">countries</span></span>
+  <button type="button" class="stat-link" id="countryStat" aria-expanded="false" aria-controls="countryList" title="See every country" onclick="toggleCountryList()"><strong id="countryCount">0</strong> <span id="countryLabel">countries</span> ▾</button>
   <span><strong id="styleCount">0</strong> <span id="styleLabel">styles</span></span>
   <span id="queueStatus"></span>
 </div>
+
+<div class="country-list" id="countryList" style="display:none"></div>
 
 <!-- Welcome strip: one friendly line for first-time visitors (dismissible) -->
 <div class="welcome-strip" id="welcomeStrip" style="display:none">

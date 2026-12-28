@@ -2127,6 +2127,49 @@ function photoCard(p, featured = false) {
   </div>`;
 }
 
+// ── Country names: merge spelling variants (Turkey / Türkiye, USA / United States …) so each country counts once ──
+const COUNTRY_ALIASES = {
+  'united states': 'United States', 'united states of america': 'United States', 'usa': 'United States', 'us': 'United States', 'u s': 'United States', 'u s a': 'United States', 'america': 'United States',
+  'united kingdom': 'United Kingdom', 'uk': 'United Kingdom', 'u k': 'United Kingdom', 'great britain': 'United Kingdom', 'britain': 'United Kingdom', 'england': 'United Kingdom', 'scotland': 'United Kingdom', 'wales': 'United Kingdom', 'northern ireland': 'United Kingdom',
+  'turkey': 'Türkiye', 'turkiye': 'Türkiye',
+  'czechia': 'Czechia', 'czech republic': 'Czechia',
+  'netherlands': 'Netherlands', 'the netherlands': 'Netherlands', 'holland': 'Netherlands',
+  'russia': 'Russia', 'russian federation': 'Russia',
+  'south korea': 'South Korea', 'republic of korea': 'South Korea', 'korea': 'South Korea',
+  'united arab emirates': 'United Arab Emirates', 'uae': 'United Arab Emirates', 'u a e': 'United Arab Emirates',
+  'china': 'China', 'peoples republic of china': 'China', 'prc': 'China',
+  'vietnam': 'Vietnam', 'viet nam': 'Vietnam',
+  'ivory coast': "Côte d'Ivoire", 'cote d ivoire': "Côte d'Ivoire",
+  'myanmar': 'Myanmar', 'burma': 'Myanmar',
+  'eswatini': 'Eswatini', 'swaziland': 'Eswatini',
+  'north macedonia': 'North Macedonia', 'macedonia': 'North Macedonia'
+};
+function canonicalCountry(name) {
+  const raw = String(name || '').trim();
+  if (!raw) return '';
+  const key = raw.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  return COUNTRY_ALIASES[key] || raw.replace(/\s+/g, ' ');
+}
+// [{ name, count }] for every country in the collection, most photos first
+function countryList() {
+  const m = new Map();
+  photos.filter(p => p.status === 'done').forEach(p => {
+    const c = canonicalCountry(p.aiData.country);
+    if (c) m.set(c.toLowerCase(), { name: c, count: ((m.get(c.toLowerCase()) || {}).count || 0) + 1 });
+  });
+  return [...m.values()].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+}
+function toggleCountryList(force) {
+  const box = document.getElementById('countryList');
+  if (!box) return;
+  const open = typeof force === 'boolean' ? force : box.style.display === 'none';
+  if (open) {
+    box.innerHTML = countryList().map(c => `<span class="country-chip">${escHtml(c.name)} <b>${c.count}</b></span>`).join('') || '<span class="country-chip">No countries yet</span>';
+  }
+  box.style.display = open ? '' : 'none';
+  document.getElementById('countryStat')?.setAttribute('aria-expanded', open);
+}
+
 function dismissWelcome() {
   const w = document.getElementById('welcomeStrip');
   if (w) w.style.display = 'none';
@@ -2137,7 +2180,7 @@ function updateStats() {
   updateReviewBtn();
   const done = photos.filter(p => p.status === 'done');
   const places    = new Set(done.map(p => (p.aiData.location || '').trim().toLowerCase()).filter(Boolean)).size;
-  const countries = new Set(done.map(p => (p.aiData.country  || '').trim().toLowerCase()).filter(Boolean)).size;
+  const countries = countryList().length;
   const styles    = new Set(done.map(p => (p.aiData.style    || '').trim().toLowerCase()).filter(Boolean)).size;
   const set = (id, n, one, many) => {
     document.getElementById(id + 'Count').textContent = n;
