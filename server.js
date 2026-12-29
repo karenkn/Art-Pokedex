@@ -1674,11 +1674,14 @@ app.get('/api/quality/public', publicQualityLimit, async (req, res) => {
 });
 
 const qualityDrillLimit = rateLimit({ windowMs: 60 * 1000, max: 30, standardHeaders: true, legacyHeaders: false, message: { error: 'Too many requests.' } });
-app.get('/api/quality/reviews', qualityDrillLimit, async (req, res) => {
+app.get('/api/quality/reviews', qualityDrillLimit, (req, res, next) => {
+  if (req.query.browse === 'all') return authenticate(req, res, next);
+  next();
+}, async (req, res) => {
   const promptVersion = parseQualityVersion(req, res);
   if (promptVersion === undefined) return;
   const allowedFields = { paintingName: 'painting_name', artist: 'artist', style: 'style', period: 'period', location: 'location' };
-  const { match, locationType, confidence, kind, rating, source } = req.query;
+  const { match, locationType, confidence, kind, rating, source, browse } = req.query;
   const fieldKey = req.query.field;
   const rawItemVersion = req.query.itemVersion;
   if (fieldKey !== undefined && (typeof fieldKey !== 'string' || !Object.hasOwn(allowedFields, fieldKey))) return res.status(400).json({ error: 'Invalid field.' });
@@ -1691,6 +1694,10 @@ app.get('/api/quality/reviews', qualityDrillLimit, async (req, res) => {
   if (kind !== undefined && (typeof kind !== 'string' || kind !== 'description')) return res.status(400).json({ error: 'Invalid review type.' });
   if (rating !== undefined && (typeof rating !== 'string' || !['good', 'ok', 'bad'].includes(rating))) return res.status(400).json({ error: 'Invalid description rating.' });
   if (source !== undefined && (typeof source !== 'string' || !['original', 'regenerated'].includes(source))) return res.status(400).json({ error: 'Invalid description source.' });
+  if (browse !== undefined && browse !== 'all') return res.status(400).json({ error: 'Invalid browse mode.' });
+  if (browse !== 'all' && !req.user && ![fieldKey, locationType, confidence, kind, promptVersion].some(Boolean)) {
+    return res.status(401).json({ error: 'Sign in as an admin to browse all review examples.' });
+  }
   const limit = Math.min(50, Math.max(1, Number.parseInt(req.query.limit, 10) || 20));
   const offset = Math.max(0, Math.min(100000, Number.parseInt(req.query.offset, 10) || 0));
   const normalizeVersionSql = column => `(CASE WHEN ${column} IS NULL OR trim(${column}) = '' OR lower(trim(${column})) = 'unknown' THEN 'v1' ELSE lower(trim(${column})) END)`;
@@ -1730,7 +1737,7 @@ app.get('/api/quality/reviews', qualityDrillLimit, async (req, res) => {
         reviewer: row.verified_by === 'muse' ? 'Agent review' : row.verified_by ? 'Human review' : 'Review recorded',
         verified: !!row.verified, verifiedAt: row.verified_at, hasImage: !!row.has_image
       }));
-      res.set('Cache-Control', 'public, max-age=60');
+      res.set('Cache-Control', 'private, no-store');
       return res.json({ items, total: count.rows[0].total, offset, limit });
     }
 
@@ -1778,7 +1785,7 @@ app.get('/api/quality/reviews', qualityDrillLimit, async (req, res) => {
       if (match && !field && match === 'corrected' && row.fullyCorrect) return false;
       return true;
     });
-    res.set('Cache-Control', 'public, max-age=60');
+    res.set('Cache-Control', 'private, no-store');
     res.json({ items: items.slice(offset, offset + limit), total: items.length, offset, limit });
   } catch (err) {
     console.error('Quality review drill-down error:', err.message);

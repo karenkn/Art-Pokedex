@@ -404,7 +404,7 @@ function splitBars(rows, { labelW } = {}) {
   const body = rows.map(r => {
     const keep = Math.max(0, Math.min(1, r.value)) * 100;
     const drill = r.drill ? ` data-drill="${escHtml(JSON.stringify(r.drill))}" role="button" tabindex="0" aria-label="Inspect ${escHtml(r.label)} examples"` : '';
-    return `<div class="quality-row mq-drill-trigger"${drill} style="grid-template-columns:${labelW || 76}px minmax(0,1fr) 92px"><span${labelW ? ' style="overflow:visible;text-overflow:clip"' : ''}>${escHtml(r.label)}</span>
+    return `<div class="quality-row${r.drill ? ' mq-drill-trigger' : ''}"${drill} style="grid-template-columns:${labelW || 76}px minmax(0,1fr) 92px"><span${labelW ? ' style="overflow:visible;text-overflow:clip"' : ''}>${escHtml(r.label)}</span>
       <div class="quality-bar" style="display:flex"><div style="width:${keep}%;background:${KEEP_COLOR};border-radius:0"></div><div style="width:${100 - keep}%;background:${CHANGE_COLOR};border-radius:0"></div></div>
       <b>${escHtml(r.text ?? '')}</b></div>`;
   }).join('');
@@ -417,7 +417,7 @@ function descBars(rows, { labelW }) {
   const body = rows.map(r => {
     const seg = DQ.map(([k, label, color]) => r[k] ? `<div style="width:${r[k] / r.n * 100}%;background:${color};border-radius:0" title="${escHtml(label)}: ${r[k]} of ${r.n} rated"></div>` : '').join('');
     const drill = r.drill ? ` data-drill="${escHtml(JSON.stringify(r.drill))}" role="button" tabindex="0" aria-label="Inspect ${escHtml(r.label)} description ratings"` : '';
-    return `<div class="quality-row mq-drill-trigger"${drill} style="grid-template-columns:${labelW}px minmax(0,1fr) 118px"><span style="overflow:visible;text-overflow:clip">${escHtml(r.label)}</span>
+    return `<div class="quality-row${r.drill ? ' mq-drill-trigger' : ''}"${drill} style="grid-template-columns:${labelW}px minmax(0,1fr) 118px"><span style="overflow:visible;text-overflow:clip">${escHtml(r.label)}</span>
       <div class="quality-bar" style="display:flex">${seg}</div>
       <b>${pct(r.good / r.n)} good (${r.n})</b></div>`;
   }).join('');
@@ -573,10 +573,10 @@ function render(q, { publicView = false } = {}) {
     <div class="mq-progress"><div style="width:${reviewRate * 100}%"></div></div>
     <div class="mq-legend-inline"><span><i style="background:var(--ok-fill)"></i>Verified ${verified}</span><span><i style="background:var(--track)"></i>To review ${toReview}</span></div>` : empty,
     total ? `${verified} verified + ${toReview} to review = ${total} photos.` : '', 'wide');
-  const trace = card('Explore the reviews behind these metrics', `
+  const trace = publicView ? '' : card('Explore the reviews behind these metrics', `
     <div class="mq-review-split"><span>Human-reviewed <b>${humanReviewed}</b></span><span>Agent-reviewed <b>${agentReviewed}</b></span></div>
-    <button class="login-cancel-btn mq-explore" type="button" data-drill="${escHtml(JSON.stringify({ title: 'Reviewed photo examples' }))}">Browse ${verified} reviewed photo examples</button>
-    ${publicView ? '' : '<p class="mq-cardnote">Reviewer names are not shown here. Admins can use the CSV export for row-level correction records.</p>'}`,
+    <button class="login-cancel-btn mq-explore" type="button" data-drill="${escHtml(JSON.stringify({ browse: 'all', title: 'Reviewed photo examples' }))}">Browse ${verified} reviewed photo examples</button>
+    <p class="mq-cardnote">Reviewer names are not shown here. Admins can use the CSV export for row-level correction records.</p>`,
     `Counts are scoped to ${versionScope.toLowerCase()}. Description ratings use their own sample size.`);
 
   document.getElementById('mqRoot').innerHTML = `${summary}
@@ -703,7 +703,15 @@ async function loadDrilldown(append) {
     if (value && key !== 'title') params.set(key, value);
   }
   try {
-    const response = await fetch(`${serverUrl}/api/quality/reviews?${params}`);
+    const headers = adminToken ? authHeaders() : {};
+    const response = await fetch(`${serverUrl}/api/quality/reviews?${params}`, { headers, cache: 'no-store' });
+    if (response.status === 401 && adminToken) {
+      adminToken = null;
+      try { localStorage.removeItem('adminToken'); } catch (_) {}
+      closeReviewDrilldown();
+      updateAdminUI();
+      return;
+    }
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const data = await response.json();
     if (requestId !== drillRequestId || !activeDrill) return;
