@@ -1695,9 +1695,6 @@ app.get('/api/quality/reviews', qualityDrillLimit, (req, res, next) => {
   if (rating !== undefined && (typeof rating !== 'string' || !['good', 'ok', 'bad'].includes(rating))) return res.status(400).json({ error: 'Invalid description rating.' });
   if (source !== undefined && (typeof source !== 'string' || !['original', 'regenerated'].includes(source))) return res.status(400).json({ error: 'Invalid description source.' });
   if (browse !== undefined && browse !== 'all') return res.status(400).json({ error: 'Invalid browse mode.' });
-  if (browse !== 'all' && !req.user && ![fieldKey, locationType, confidence, kind, promptVersion].some(Boolean)) {
-    return res.status(401).json({ error: 'Sign in as an admin to browse all review examples.' });
-  }
   const limit = Math.min(50, Math.max(1, Number.parseInt(req.query.limit, 10) || 20));
   const offset = Math.max(0, Math.min(100000, Number.parseInt(req.query.offset, 10) || 0));
   const normalizeVersionSql = column => `(CASE WHEN ${column} IS NULL OR trim(${column}) = '' OR lower(trim(${column})) = 'unknown' THEN 'v1' ELSE lower(trim(${column})) END)`;
