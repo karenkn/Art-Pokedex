@@ -204,6 +204,44 @@
     .mq-trace span { padding: 9px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-alt); text-align: center; font-size: 11px; font-weight: 600; color: var(--ink-2); }
     .mq-review-split { display: flex; flex-wrap: wrap; gap: 8px 18px; margin-top: 12px; font-size: 12px; color: var(--ink-2); }
     .mq-review-split b { color: var(--ink); }
+    .mq-drill-trigger { cursor: pointer; border-radius: 6px; }
+    .mq-drill-trigger:hover, .mq-drill-trigger:focus-visible { background: var(--surface-alt); outline: 2px solid var(--chart-blue); outline-offset: 3px; }
+    .mq-drill-hint { margin: 10px 0 0; font-size: 11px; color: var(--muted); }
+    .mq-drill-backdrop { position: fixed; inset: 0; z-index: 1200; display: flex; align-items: center; justify-content: center; padding: 20px; background: rgba(15, 20, 17, .58); }
+    .mq-drill-dialog { display: flex; flex-direction: column; width: min(820px, 100%); max-height: min(88vh, 900px); border: 1px solid var(--line); border-radius: 14px; background: var(--surface); color: var(--ink); box-shadow: 0 18px 60px rgba(0,0,0,.24); }
+    .mq-drill-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding: 18px 20px 12px; border-bottom: 1px solid var(--line); }
+    .mq-drill-head h2 { margin: 0; font-family: var(--font); font-size: 20px; }
+    .mq-drill-head p { margin: 4px 0 0; color: var(--muted); font-size: 12px; }
+    .mq-drill-close { width: 36px; height: 36px; flex: none; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); font-size: 20px; cursor: pointer; }
+    .mq-drill-controls { display: flex; flex-wrap: wrap; gap: 10px; padding: 10px 20px; border-bottom: 1px solid var(--line); }
+    .mq-drill-controls label { display: flex; align-items: center; gap: 7px; color: var(--muted); font-size: 12px; }
+    .mq-drill-controls select { min-height: 34px; padding: 5px 8px; border: 1px solid var(--line); border-radius: 7px; background: var(--surface); color: var(--ink); font: inherit; }
+    .mq-drill-results { overflow: auto; padding: 14px 20px; }
+    .mq-drill-result { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 14px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+    .mq-drill-result:last-child { border-bottom: 0; }
+    .mq-drill-image { width: 104px; height: 104px; object-fit: cover; border-radius: 8px; background: var(--surface-alt); }
+    .mq-drill-title { margin: 0; font-size: 15px; font-weight: 700; }
+    .mq-drill-meta { margin: 4px 0 8px; font-size: 11px; color: var(--muted); }
+    .mq-drill-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px 12px; }
+    .mq-drill-field { min-width: 0; font-size: 11px; color: var(--ink-2); overflow-wrap: anywhere; }
+    .mq-drill-field b { display: block; color: var(--muted); font-size: 9px; text-transform: uppercase; letter-spacing: .04em; }
+    .mq-drill-field.is-corrected { color: var(--bad-text); }
+    .mq-drill-field.is-matched { color: var(--ok-text); }
+    .mq-drill-badge { display: inline-block; margin: 0 5px 5px 0; padding: 3px 7px; border-radius: 99px; background: var(--surface-alt); color: var(--ink-2); font-size: 10px; }
+    .mq-drill-badge.warn { background: color-mix(in srgb, var(--warn-fill) 16%, var(--surface)); color: var(--warn-text); }
+    .mq-drill-description { margin: 8px 0 0; padding: 9px 10px; border-radius: 8px; background: var(--surface-alt); color: var(--ink-2); font-size: 12px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .mq-drill-foot { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 20px; border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; }
+    .mq-drill-more { min-height: 36px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); font: inherit; cursor: pointer; }
+    .mq-drill-more:disabled { opacity: .55; cursor: wait; }
+    #mqDrilldown[hidden] { display: none; }
+    @media (max-width: 520px) {
+      .mq-drill-backdrop { align-items: flex-end; padding: 0; }
+      .mq-drill-dialog { width: 100%; max-height: 92vh; border-radius: 14px 14px 0 0; }
+      .mq-drill-head, .mq-drill-controls, .mq-drill-results, .mq-drill-foot { padding-left: 14px; padding-right: 14px; }
+      .mq-drill-result { grid-template-columns: 72px minmax(0,1fr); gap: 10px; }
+      .mq-drill-image { width: 72px; height: 72px; }
+      .mq-drill-fields { grid-template-columns: 1fr; }
+    }
     @media (max-width: 700px) { .mq-summary { grid-template-columns: 1fr; gap: 14px; } }
     @media (max-width: 520px) {
       .mq-filter { align-items: stretch; flex-direction: column; gap: 10px; padding: 12px; }
@@ -290,6 +328,7 @@
     <select id="mqVersion" aria-label="Filter dashboard by original AI prompt version" onchange="changePromptVersion(this.value)"></select>
   </div>
   <div id="mqRoot"></div>
+  <div id="mqDrilldown" hidden></div>
 </main>
 
 <script src="auth-ui.js"></script>
@@ -364,7 +403,8 @@ const KEEP_COLOR = 'var(--ok-fill)', CHANGE_COLOR = 'var(--change-fill)';
 function splitBars(rows, { labelW } = {}) {
   const body = rows.map(r => {
     const keep = Math.max(0, Math.min(1, r.value)) * 100;
-    return `<div class="quality-row"${` style="grid-template-columns:${labelW || 76}px minmax(0,1fr) 92px"`}><span${labelW ? ' style="overflow:visible;text-overflow:clip"' : ''}>${escHtml(r.label)}</span>
+    const drill = r.drill ? ` data-drill="${escHtml(JSON.stringify(r.drill))}" role="button" tabindex="0" aria-label="Inspect ${escHtml(r.label)} examples"` : '';
+    return `<div class="quality-row${r.drill ? ' mq-drill-trigger' : ''}"${drill} style="grid-template-columns:${labelW || 76}px minmax(0,1fr) 92px"><span${labelW ? ' style="overflow:visible;text-overflow:clip"' : ''}>${escHtml(r.label)}</span>
       <div class="quality-bar" style="display:flex"><div style="width:${keep}%;background:${KEEP_COLOR};border-radius:0"></div><div style="width:${100 - keep}%;background:${CHANGE_COLOR};border-radius:0"></div></div>
       <b>${escHtml(r.text ?? '')}</b></div>`;
   }).join('');
@@ -376,7 +416,8 @@ const DQ = [['good', 'Good', 'var(--ok-fill)'], ['ok', 'OK', 'var(--warn-fill)']
 function descBars(rows, { labelW }) {
   const body = rows.map(r => {
     const seg = DQ.map(([k, label, color]) => r[k] ? `<div style="width:${r[k] / r.n * 100}%;background:${color};border-radius:0" title="${escHtml(label)}: ${r[k]} of ${r.n} rated"></div>` : '').join('');
-    return `<div class="quality-row" style="grid-template-columns:${labelW}px minmax(0,1fr) 118px"><span style="overflow:visible;text-overflow:clip">${escHtml(r.label)}</span>
+    const drill = r.drill ? ` data-drill="${escHtml(JSON.stringify(r.drill))}" role="button" tabindex="0" aria-label="Inspect ${escHtml(r.label)} description ratings"` : '';
+    return `<div class="quality-row${r.drill ? ' mq-drill-trigger' : ''}"${drill} style="grid-template-columns:${labelW}px minmax(0,1fr) 118px"><span style="overflow:visible;text-overflow:clip">${escHtml(r.label)}</span>
       <div class="quality-bar" style="display:flex">${seg}</div>
       <b>${pct(r.good / r.n)} good (${r.n})</b></div>`;
   }).join('');
@@ -461,22 +502,26 @@ function render(q, { publicView = false } = {}) {
   const fieldKeys = ['artist', 'style', 'period', 'location', 'paintingName'];
   const fieldRows = fieldKeys.map(key => {
     const f = q.fields?.[key];
-    return f && f.rate != null ? { label: FIELD_LABELS[key], value: f.rate, text: `${pct(f.rate)} · n=${f.checked}` } : null;
+    return f && f.rate != null ? { label: FIELD_LABELS[key], value: f.rate, text: `${pct(f.rate)} · n=${f.checked}`,
+      drill: { field: key, title: `${FIELD_LABELS[key]} examples` } } : null;
   }).filter(Boolean);
   const fieldCard = card('Which fields need attention?', fieldRows.length ? splitBars(fieldRows) : empty,
     `Match rate · ${verified} verified photos in this version`);
   const locationRows = (q.byLocationType || []).filter(r => r.verified)
-    .map(r => ({ label: r.type, value: r.unchanged / r.verified, text: `${pct(r.unchanged / r.verified)} · n=${r.verified}` }))
+    .map(r => ({ label: r.type, value: r.unchanged / r.verified, text: `${pct(r.unchanged / r.verified)} · n=${r.verified}`,
+      drill: { locationType: r.type, title: `${r.type} examples` } }))
     .sort((a, b) => b.value - a.value);
   const locationCard = card('Does accuracy vary by location type?', locationRows.length ? splitBars(locationRows, { labelW: 104 }) : empty,
     '4-field match rate · verified photos in each group');
   const confidence = q.confidence || {};
   const confidenceRows = [['low', 'Low (<55%)'], ['mid', 'Medium (55–79%)'], ['high', 'High (80%+)']]
     .filter(([key]) => confidence[key]?.n)
-    .map(([key, label]) => ({ label, value: confidence[key].ok / confidence[key].n, text: `${pct(confidence[key].ok / confidence[key].n)} · n=${confidence[key].n}` }));
+    .map(([key, label]) => ({ label, value: confidence[key].ok / confidence[key].n, text: `${pct(confidence[key].ok / confidence[key].n)} · n=${confidence[key].n}`,
+      drill: { confidence: key, title: `${label} confidence examples` } }));
   const versionRows = (q.byVersion || []).map(v => ({
     label: versionLabel(v.version), value: v.photos ? v.fullyRight / v.photos : 0,
-    text: `${pct(v.photos ? v.fullyRight / v.photos : null)} · n=${v.photos}`
+    text: `${pct(v.photos ? v.fullyRight / v.photos : null)} · n=${v.photos}`,
+    drill: { version: v.version, title: `${versionLabel(v.version)} examples` }
   }));
   const confidenceContent = `${confidenceRows.length ? splitBars(confidenceRows, { labelW: 128 }) : empty}
     <div class="mq-chart-subhead">Fully correct by prompt version</div>
@@ -488,11 +533,14 @@ function render(q, { publicView = false } = {}) {
 
   const descriptionQuality = q.descriptionQuality || {};
   const dqTotal = descriptionQuality.total || {};
-  const descriptionOverall = dqTotal.n ? descBars([{ label: 'All rated', ...dqTotal }], { labelW: 76 }) : '<p class="quality-note">No description ratings yet.</p>';
+  const descriptionOverall = dqTotal.n ? descBars([{ label: 'All rated', ...dqTotal,
+    drill: { kind: 'description', source: 'original', title: 'Original AI description ratings' } }], { labelW: 76 }) : '<p class="quality-note">No description ratings yet.</p>';
   const descriptionVersions = (descriptionQuality.byVersion || []).filter(v => v.n)
-    .map(v => ({ ...v, label: versionLabel(v.version) }));
+    .map(v => ({ ...v, label: versionLabel(v.version),
+      drill: { kind: 'description', source: 'original', itemVersion: v.version, title: `${versionLabel(v.version)} description ratings` } }));
   const regeneratedVersions = (descriptionQuality.byRegenVersion || []).filter(v => v.n)
-    .map(v => ({ ...v, label: `Regenerate ${String(v.version).replace(/^v/i, 'V')}` }));
+    .map(v => ({ ...v, label: `Regenerate ${String(v.version).replace(/^v/i, 'V')}`,
+      drill: { kind: 'description', source: 'regenerated', itemVersion: v.version, title: `Regenerated description ratings · ${String(v.version).replace(/^v/i, 'V')}` } }));
   const descriptionCard = card('How good are AI-written descriptions?', `${descriptionOverall}
     ${dqTotal.n ? `<div class="mq-dq-counts">Good <b>${dqTotal.good}</b> · OK <b>${dqTotal.ok}</b> · Bad <b>${dqTotal.bad}</b> <span class="mq-ft-sub">(${dqTotal.n} ratings)</span></div>` : ''}
     <div class="mq-chart-subhead">Original descriptions by prompt version</div>
@@ -525,10 +573,10 @@ function render(q, { publicView = false } = {}) {
     <div class="mq-progress"><div style="width:${reviewRate * 100}%"></div></div>
     <div class="mq-legend-inline"><span><i style="background:var(--ok-fill)"></i>Verified ${verified}</span><span><i style="background:var(--track)"></i>To review ${toReview}</span></div>` : empty,
     total ? `${verified} verified + ${toReview} to review = ${total} photos.` : '', 'wide');
-  const trace = card('Connect each metric to the review behind it', `
+  const trace = publicView ? '' : card('Explore the reviews behind these metrics', `
     <div class="mq-review-split"><span>Human-reviewed <b>${humanReviewed}</b></span><span>Agent-reviewed <b>${agentReviewed}</b></span></div>
-    <div class="mq-trace"><span>Original AI answer</span><span>Human / agent review</span><span>Corrections + ratings</span><span>Verified result + prompt version</span></div>
-    ${publicView ? '' : '<p class="mq-cardnote">Admins can download the row-level corrections and feedback CSV above to inspect original answers, final values, reviewers and prompt versions.</p>'}`,
+    <button class="login-cancel-btn mq-explore" type="button" data-drill="${escHtml(JSON.stringify({ browse: 'all', title: 'Reviewed photo examples' }))}">Browse ${verified} reviewed photo examples</button>
+    <p class="mq-cardnote">Reviewer names are not shown here. Admins can use the CSV export for row-level correction records.</p>`,
     `Counts are scoped to ${versionScope.toLowerCase()}. Description ratings use their own sample size.`);
 
   document.getElementById('mqRoot').innerHTML = `${summary}
@@ -538,6 +586,176 @@ function render(q, { publicView = false } = {}) {
     <div class="mq-stack-gap">${trace}</div>
     <p class="mq-foot">Match rate is the share of verified photos where the AI’s first answer matched artist, style, period and location; capitalization, accents and punctuation are ignored. Confidence bands are Low (&lt;55%), Medium (55–79%) and High (80%+). Prompt-version comparisons can use different photos, so small sample sizes matter. Description ratings are separate from verification and remain attached to the text that was rated. Regenerated descriptions use their own prompt version. ${legacy ? `${legacy} legacy baselines lack a saved original and may slightly overstate accuracy. ` : ''}Verified + to review = photos in the selected version.</p>`;
 }
+
+let activeDrill = null;
+let drillInvoker = null;
+let drillLoaded = 0;
+let drillTotal = 0;
+let drillRequestId = 0;
+
+function openReviewDrilldown(filters) {
+  drillInvoker = document.activeElement;
+  activeDrill = { filters: { ...filters }, title: filters.title || 'Review examples' };
+  drillLoaded = 0;
+  drillTotal = 0;
+  const modal = document.getElementById('mqDrilldown');
+  const isDescription = activeDrill.filters.kind === 'description';
+  const controls = isDescription
+    ? `<div class="mq-drill-controls">
+        <label>Rating <select id="mqDrillRating"><option value="">All ratings</option><option value="good">Good</option><option value="ok">OK</option><option value="bad">Bad</option></select></label>
+        <label>Text <select id="mqDrillSource"><option value="">All AI-written</option><option value="original">Original</option><option value="regenerated">Regenerated</option></select></label>
+      </div>`
+    : `<div class="mq-drill-controls">
+        <label>${activeDrill.filters.field ? 'This field' : 'Overall result'} <select id="mqDrillMatch"><option value="">All results</option><option value="corrected">${activeDrill.filters.field ? 'Corrected' : 'Needs correction'}</option><option value="matched">${activeDrill.filters.field ? 'Matched' : 'Fully correct'}</option></select></label>
+      </div>`;
+  modal.innerHTML = `<div class="mq-drill-backdrop" data-drill-backdrop>
+    <section class="mq-drill-dialog" role="dialog" aria-modal="true" aria-labelledby="mqDrillTitle">
+      <header class="mq-drill-head"><div><h2 id="mqDrillTitle">${escHtml(activeDrill.title)}</h2><p id="mqDrillSummary">Loading review examples…</p></div>
+        <button class="mq-drill-close" type="button" aria-label="Close review examples">×</button></header>
+      ${controls}
+      <div class="mq-drill-results" id="mqDrillResults" aria-live="polite"></div>
+      <footer class="mq-drill-foot"><span id="mqDrillCount"></span><button class="mq-drill-more" type="button" id="mqDrillMore">Load more</button></footer>
+    </section>
+  </div>`;
+  modal.hidden = false;
+  MobileUX.lockScroll('quality-drill');
+  modal.querySelector('.mq-drill-close').focus();
+  modal.querySelector('.mq-drill-close').addEventListener('click', closeReviewDrilldown);
+  modal.addEventListener('click', event => { if (event.target.matches('[data-drill-backdrop]')) closeReviewDrilldown(); });
+  modal.querySelectorAll('select').forEach(select => select.addEventListener('change', () => {
+    if (select.id === 'mqDrillMatch') activeDrill.filters.match = select.value;
+    if (select.id === 'mqDrillRating') activeDrill.filters.rating = select.value;
+    if (select.id === 'mqDrillSource') activeDrill.filters.source = select.value;
+    drillLoaded = 0;
+    loadDrilldown(false);
+  }));
+  modal.querySelector('#mqDrillMore').addEventListener('click', () => loadDrilldown(true));
+  loadDrilldown(false);
+}
+
+function closeReviewDrilldown() {
+  const modal = document.getElementById('mqDrilldown');
+  if (modal.hidden) return;
+  modal.hidden = true;
+  modal.innerHTML = '';
+  activeDrill = null;
+  MobileUX.unlockScroll('quality-drill');
+  if (drillInvoker?.isConnected) drillInvoker.focus();
+  drillInvoker = null;
+}
+
+function drillPhotoMarkup(item) {
+  const fields = [['Title', 'paintingName'], ['Artist', 'artist'], ['Style', 'style'], ['Period', 'period'], ['Location', 'location']];
+  const comparisons = fields.map(([label, key]) => {
+    const original = item.original[key];
+    const current = item.current[key];
+    const match = item.matches[key];
+    const status = match === null ? 'No saved original' : match ? 'Matched' : 'Corrected';
+    const cls = match === null ? '' : match ? 'is-matched' : 'is-corrected';
+    return `<div class="mq-drill-field ${cls}"><b>${label} · ${status}</b>${original == null ? '—' : escHtml(original)} → ${current == null ? '—' : escHtml(current)}</div>`;
+  }).join('');
+  const image = item.hasImage
+    ? `<img class="mq-drill-image" src="${serverUrl}/api/photos/${encodeURIComponent(item.photoId)}/thumb?size=small" alt="" loading="lazy">`
+    : '<div class="mq-drill-image" aria-hidden="true"></div>';
+  const date = item.verifiedAt && !Number.isNaN(Date.parse(item.verifiedAt)) ? new Date(item.verifiedAt).toLocaleDateString() : 'Date unavailable';
+  return `<article class="mq-drill-result">${image}<div>
+    <h3 class="mq-drill-title">${escHtml(item.title)}</h3>
+    <p class="mq-drill-meta">${escHtml(item.location || 'Location unavailable')} · ${escHtml(item.reviewer)} · ${date}</p>
+    <span class="mq-drill-badge">${escHtml(versionLabel(item.promptVersion))}</span>
+    <span class="mq-drill-badge">${item.confidence == null ? 'Confidence unavailable' : `First confidence: ${escHtml(item.confidence)}%`}</span>
+    ${item.legacyBaseline ? '<span class="mq-drill-badge warn">Legacy baseline</span>' : ''}
+    <div class="mq-drill-fields">${comparisons}</div>
+  </div></article>`;
+}
+
+function drillDescriptionMarkup(item) {
+  const image = item.hasImage
+    ? `<img class="mq-drill-image" src="${serverUrl}/api/photos/${encodeURIComponent(item.photoId)}/thumb?size=small" alt="" loading="lazy">`
+    : '<div class="mq-drill-image" aria-hidden="true"></div>';
+  const version = item.source === 'regenerated'
+    ? `Regenerate ${String(item.promptVersion).replace(/^v/i, 'V')}` : versionLabel(item.promptVersion);
+  const description = item.description ? `<p class="mq-drill-description">${escHtml(item.description)}</p>` : '';
+  return `<article class="mq-drill-result">${image}<div>
+    <h3 class="mq-drill-title">${escHtml(item.title)}</h3>
+    <p class="mq-drill-meta">${escHtml(item.location || 'Location unavailable')} · ${escHtml(item.reviewer)}</p>
+    <span class="mq-drill-badge">${escHtml(version)}</span>
+    <span class="mq-drill-badge">${escHtml(item.rating)} rating</span>
+    <span class="mq-drill-badge">${item.confidence == null ? 'Confidence unavailable' : `Confidence: ${escHtml(item.confidence)}%`}</span>
+    ${description}
+  </div></article>`;
+}
+
+async function loadDrilldown(append) {
+  if (!activeDrill) return;
+  const requestId = ++drillRequestId;
+  const results = document.getElementById('mqDrillResults');
+  const more = document.getElementById('mqDrillMore');
+  const summary = document.getElementById('mqDrillSummary');
+  if (!append) {
+    drillLoaded = 0;
+    results.innerHTML = '<p class="mq-status">Loading review examples…</p>';
+  }
+  more.disabled = true;
+  more.textContent = 'Loading…';
+  const params = new URLSearchParams({ limit: '20', offset: String(append ? drillLoaded : 0) });
+  if (selectedPromptVersion !== 'all') params.set('version', selectedPromptVersion);
+  for (const [key, value] of Object.entries(activeDrill.filters)) {
+    if (value && key !== 'title') params.set(key, value);
+  }
+  try {
+    const headers = adminToken ? authHeaders() : {};
+    const response = await fetch(`${serverUrl}/api/quality/reviews?${params}`, { headers, cache: 'no-store' });
+    if (response.status === 401 && adminToken) {
+      adminToken = null;
+      try { localStorage.removeItem('adminToken'); } catch (_) {}
+      closeReviewDrilldown();
+      updateAdminUI();
+      return;
+    }
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const data = await response.json();
+    if (requestId !== drillRequestId || !activeDrill) return;
+    drillTotal = data.total;
+    drillLoaded = data.offset + data.items.length;
+    summary.textContent = activeDrill.filters.kind === 'description'
+      ? `${drillTotal} matching description ratings · rated text, score and prompt version`
+      : `${drillTotal} matching verified photos · AI original → reviewed values`;
+    const markup = data.items.map(item => activeDrill.filters.kind === 'description'
+      ? drillDescriptionMarkup(item) : drillPhotoMarkup(item)).join('');
+    if (append) results.insertAdjacentHTML('beforeend', markup);
+    else results.innerHTML = markup || '<p class="quality-note">No matching review examples.</p>';
+    document.getElementById('mqDrillCount').textContent = `Showing ${drillLoaded} of ${drillTotal}`;
+    more.hidden = drillLoaded >= drillTotal;
+    more.disabled = false;
+    more.textContent = 'Load more';
+  } catch (error) {
+    if (requestId !== drillRequestId || !activeDrill) return;
+    if (!append) results.innerHTML = `<p class="quality-note">Could not load examples: ${escHtml(error.message)}</p>`;
+    summary.textContent = 'Review examples are unavailable.';
+    more.hidden = true;
+  }
+}
+
+document.addEventListener('click', event => {
+  const trigger = event.target.closest('[data-drill]');
+  if (!trigger) return;
+  openReviewDrilldown(JSON.parse(trigger.dataset.drill));
+});
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape') closeReviewDrilldown();
+  const modal = document.getElementById('mqDrilldown');
+  if (event.key === 'Tab' && !modal.hidden) {
+    const focusable = [...modal.querySelectorAll('button:not([hidden]):not(:disabled), select:not(:disabled)')];
+    if (!focusable.length) return;
+    const first = focusable[0], last = focusable.at(-1);
+    if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+    else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+  }
+  if ((event.key === 'Enter' || event.key === ' ') && event.target instanceof Element && event.target.matches('.mq-drill-trigger')) {
+    event.preventDefault();
+    event.target.click();
+  }
+});
 
 // ── Boot ────────────────────────────────────────────────────────────────────
 try {
