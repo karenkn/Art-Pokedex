@@ -949,9 +949,11 @@ app.post('/api/analyze', analyzeGate, async (req, res) => {
   if (typeof system === 'string' && system.length > 0) {
     safePayload.system = system.slice(0, 4000);  // cap system prompt length
   }
-  // Opus 5.6 thinks adaptively by default (thinking tokens bill as output). Turn it off to cut cost/latency.
+  // Opus 5.6 can't switch thinking off; it thinks adaptively (thinking tokens bill as output).
+  // Keep it to a minimum with low effort to cut cost/latency.
   if (model === 'claude-opus-5-6') {
-    safePayload.thinking = { type: 'disabled' };
+    safePayload.thinking = { type: 'adaptive' };
+    safePayload.output_config = { effort: 'low' };
   }
 
   try {

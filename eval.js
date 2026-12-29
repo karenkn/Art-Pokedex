@@ -128,7 +128,7 @@ async function analyse(row, imgB64, key) {
       { type: 'text', text: buildUserPrompt(gps, null) }
     ] }]
   };
-  if (MODEL === 'claude-opus-5-6') body.thinking = { type: 'disabled' };   // same as production
+  if (MODEL === 'claude-opus-5-6') { body.thinking = { type: 'adaptive' }; body.output_config = { effort: 'low' }; }   // same as production
   for (let attempt = 0; attempt < 3; attempt++) {
     const res = await fetch('https://api.anthropic.com/v1/messages', {
       method: 'POST',
