@@ -732,7 +732,7 @@ app.patch('/api/photos/:id/rating', authenticate, async (req, res) => {
 // traffic is capped per day; logged-in team members are never blocked, only counted.
 //   PUBLIC_ANALYZE_DAILY_USD   estimated $ cap for public AI analysis       (default 2)
 //   PUBLIC_ANALYZE_DAILY_CALLS hard call cap for public AI analysis         (default 100)
-//   PUBLIC_ANALYZE_EST_USD     $ assumed per in-flight call while waiting   (default 0.05)
+//   PUBLIC_ANALYZE_EST_USD     $ assumed per in-flight call while waiting   (default 0.10)
 //   ANALYZE_USD_PER_MTOK_IN / _OUT   price used to estimate cost            (default 5 / 25)
 //   PUBLIC_PLACES_DAILY_CALLS  cap on public Google Places/Geocoding calls  (default 1500)
 //   PUBLIC_ANALYZE_MODEL       model used for public analysis               (default claude-opus-5-6)
@@ -750,7 +750,7 @@ const envNum = (name, dflt) => { const n = Number(process.env[name]); return Num
 const CAPS = {
   analyzeUsd:   envNum('PUBLIC_ANALYZE_DAILY_USD', 2),
   analyzeCalls: envNum('PUBLIC_ANALYZE_DAILY_CALLS', 100),
-  analyzeEst:   envNum('PUBLIC_ANALYZE_EST_USD', 0.05),
+  analyzeEst:   envNum('PUBLIC_ANALYZE_EST_USD', 0.10),
   placesCalls:  envNum('PUBLIC_PLACES_DAILY_CALLS', 1500)
 };
 const PRICE_IN = envNum('ANALYZE_USD_PER_MTOK_IN', 5), PRICE_OUT = envNum('ANALYZE_USD_PER_MTOK_OUT', 25);
