@@ -824,6 +824,12 @@ const analyzeGate = async (req, res, next) => {
   return analyzeLimit(req, res, next);               // 20 calls / 15 min / IP for the public
 };
 
+// Opus 5.6 rejects `temperature` and can't switch thinking off; it thinks adaptively (thinking tokens bill as
+// output). Keep it to a minimum with low effort to cut cost/latency. Any other PUBLIC_ANALYZE_MODEL keeps temperature 0.
+const modelSettings = model => model === 'claude-opus-5-6'
+  ? { thinking: { type: 'adaptive' }, output_config: { effort: 'low' } }
+  : { temperature: 0 };
+
 // Validate a public request and build the Anthropic payload. Returns { error } or { payload }.
 function buildPublicAnalyzePayload(body) {
   const b = body && typeof body === 'object' ? body : {};
@@ -859,8 +865,8 @@ function buildPublicAnalyzePayload(body) {
   return {
     payload: {
       model: PUBLIC_ANALYZE_MODEL,
-      max_tokens: b.mode === 'identify' ? 800 : 900,
-      temperature: 0,
+      max_tokens: MAX_TOKENS_CAP,                    // thinking tokens count against this too, so leave headroom
+      ...modelSettings(PUBLIC_ANALYZE_MODEL),
       ...(b.mode === 'identify' ? { system: ArtPrompts.SYSTEM_PROMPT } : {}),
       messages: [{ role: 'user', content: [
         { type: 'image', source: { type: 'base64', media_type: img.media_type, data: img.data } },
@@ -949,12 +955,7 @@ app.post('/api/analyze', analyzeGate, async (req, res) => {
   if (typeof system === 'string' && system.length > 0) {
     safePayload.system = system.slice(0, 4000);  // cap system prompt length
   }
-  // Opus 5.6 can't switch thinking off; it thinks adaptively (thinking tokens bill as output).
-  // Keep it to a minimum with low effort to cut cost/latency.
-  if (model === 'claude-opus-5-6') {
-    safePayload.thinking = { type: 'adaptive' };
-    safePayload.output_config = { effort: 'low' };
-  }
+  if (model === 'claude-opus-5-6') Object.assign(safePayload, modelSettings(model));
 
   try {
     const anthropicRes = await callAnthropic(safePayload);
