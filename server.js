@@ -1673,6 +1673,119 @@ app.get('/api/quality/public', publicQualityLimit, async (req, res) => {
   }
 });
 
+const qualityDrillLimit = rateLimit({ windowMs: 60 * 1000, max: 30, standardHeaders: true, legacyHeaders: false, message: { error: 'Too many requests.' } });
+app.get('/api/quality/reviews', qualityDrillLimit, async (req, res) => {
+  const promptVersion = parseQualityVersion(req, res);
+  if (promptVersion === undefined) return;
+  const allowedFields = { paintingName: 'painting_name', artist: 'artist', style: 'style', period: 'period', location: 'location' };
+  const { match, locationType, confidence, kind, rating, source } = req.query;
+  const fieldKey = req.query.field;
+  const rawItemVersion = req.query.itemVersion;
+  if (fieldKey !== undefined && (typeof fieldKey !== 'string' || !Object.hasOwn(allowedFields, fieldKey))) return res.status(400).json({ error: 'Invalid field.' });
+  if (rawItemVersion !== undefined && (typeof rawItemVersion !== 'string' || !/^[a-z0-9][a-z0-9._-]{0,39}$/i.test(rawItemVersion))) {
+    return res.status(400).json({ error: 'Invalid prompt version.' });
+  }
+  if (match !== undefined && (typeof match !== 'string' || !['matched', 'corrected'].includes(match))) return res.status(400).json({ error: 'Invalid match filter.' });
+  if (locationType !== undefined && (typeof locationType !== 'string' || !LOCATION_TYPES.includes(locationType))) return res.status(400).json({ error: 'Invalid location type.' });
+  if (confidence !== undefined && (typeof confidence !== 'string' || !['low', 'mid', 'high'].includes(confidence))) return res.status(400).json({ error: 'Invalid confidence band.' });
+  if (kind !== undefined && (typeof kind !== 'string' || kind !== 'description')) return res.status(400).json({ error: 'Invalid review type.' });
+  if (rating !== undefined && (typeof rating !== 'string' || !['good', 'ok', 'bad'].includes(rating))) return res.status(400).json({ error: 'Invalid description rating.' });
+  if (source !== undefined && (typeof source !== 'string' || !['original', 'regenerated'].includes(source))) return res.status(400).json({ error: 'Invalid description source.' });
+  const limit = Math.min(50, Math.max(1, Number.parseInt(req.query.limit, 10) || 20));
+  const offset = Math.max(0, Math.min(100000, Number.parseInt(req.query.offset, 10) || 0));
+  const normalizeVersionSql = column => `(CASE WHEN ${column} IS NULL OR trim(${column}) = '' OR lower(trim(${column})) = 'unknown' THEN 'v1' ELSE lower(trim(${column})) END)`;
+  const photoVersion = normalizeVersionSql('p.prompt_version');
+  const ratingVersion = normalizeVersionSql('d.prompt_version');
+  try {
+    if (kind === 'description') {
+      const filters = [`d.source IN ('original', 'regenerated')`, `NOT COALESCE(p.user_submitted, FALSE)`];
+      const params = [];
+      const add = value => { params.push(value); return `$${params.length}`; };
+      if (rating) filters.push(`d.rating = ${add(rating)}`);
+      if (source) filters.push(`d.source = ${add(source)}`);
+      if (rawItemVersion) {
+        filters.push(`${ratingVersion} = ${add(rawItemVersion.toLowerCase())}`);
+      } else if (promptVersion) {
+        const versionParam = add(promptVersion);
+        filters.push(`(d.source = 'regenerated' OR ${ratingVersion} = ${versionParam})`);
+      }
+      const where = filters.join(' AND ');
+      const count = await pool.query(
+        `SELECT COUNT(*)::int AS total FROM description_ratings d JOIN photos p ON p.id = d.photo_id WHERE ${where}`, params);
+      const pageParams = [...params, limit, offset];
+      const result = await pool.query(
+        `SELECT d.photo_id, p.painting_name, p.location, d.rating, d.description, d.source,
+                d.prompt_version AS rating_prompt_version, d.confidence AS rating_confidence,
+                p.ai_confidence, p.confidence AS current_confidence,
+                p.verified, p.verified_by, p.verified_at, (p.thumbnail IS NOT NULL AND p.thumbnail <> '') AS has_image
+           FROM description_ratings d JOIN photos p ON p.id = d.photo_id
+          WHERE ${where}
+          ORDER BY d.created_at DESC, d.id DESC
+          LIMIT $${params.length + 1} OFFSET $${params.length + 2}`, pageParams);
+      const items = result.rows.map(row => ({
+        photoId: row.photo_id, title: row.painting_name || 'Untitled artwork', location: row.location || '',
+        rating: row.rating, description: String(row.description || '').slice(0, 1000), source: row.source,
+        promptVersion: row.rating_prompt_version || 'v1',
+        confidence: row.source === 'regenerated' ? row.rating_confidence : (row.ai_confidence ?? row.current_confidence),
+        reviewer: row.verified_by === 'muse' ? 'Agent review' : row.verified_by ? 'Human review' : 'Review recorded',
+        verified: !!row.verified, verifiedAt: row.verified_at, hasImage: !!row.has_image
+      }));
+      res.set('Cache-Control', 'public, max-age=60');
+      return res.json({ items, total: count.rows[0].total, offset, limit });
+    }
+
+    const confidenceSql = `COALESCE(p.ai_confidence, p.confidence)`;
+    const filters = [`COALESCE(p.verified, FALSE)`, `NOT COALESCE(p.user_submitted, FALSE)`];
+    const params = [];
+    const add = value => { params.push(value); return `$${params.length}`; };
+    if (promptVersion) filters.push(`${photoVersion} = ${add(promptVersion)}`);
+    if (confidence === 'low') filters.push(`${confidenceSql} < 55`);
+    if (confidence === 'mid') filters.push(`${confidenceSql} >= 55 AND ${confidenceSql} < 80`);
+    if (confidence === 'high') filters.push(`${confidenceSql} >= 80`);
+    const result = await pool.query(
+      `SELECT p.id, p.painting_name, p.artist, p.style, p.period, p.location,
+              p.ai_original, p.ai_confidence, p.confidence, p.prompt_version,
+              p.verified_by, p.verified_at, (p.thumbnail IS NOT NULL AND p.thumbnail <> '') AS has_image
+         FROM photos p
+        WHERE ${filters.join(' AND ')}
+        ORDER BY p.verified_at DESC NULLS LAST, p.id`, params);
+    const field = allowedFields[fieldKey];
+    const items = result.rows.map(row => {
+      const original = row.ai_original && typeof row.ai_original === 'object' ? row.ai_original : {};
+      const current = {
+        paintingName: row.painting_name, artist: row.artist, style: row.style, period: row.period, location: row.location
+      };
+      const matches = {};
+      for (const [key, column] of Object.entries(allowedFields)) {
+        matches[key] = Object.hasOwn(original, key) ? normCompare(original[key]) === normCompare(row[column]) : null;
+      }
+      const legacyBaseline = !!original.legacyBaseline;
+      return {
+        photoId: row.id, title: row.painting_name || 'Untitled artwork', location: row.location || '',
+        original: Object.fromEntries(Object.keys(allowedFields).map(key => [key, Object.hasOwn(original, key) ? original[key] : null])),
+        current, matches, fullyCorrect: CORE_FIELDS.every(key => matches[key] !== false),
+        legacyBaseline, confidence: row.ai_confidence ?? row.confidence,
+        promptVersion: row.prompt_version || 'v1',
+        reviewer: row.verified_by === 'muse' ? 'Agent review' : row.verified_by ? 'Human review' : 'Review recorded',
+        verifiedAt: row.verified_at, hasImage: !!row.has_image
+      };
+    }).filter(row => {
+      if (locationType && classifyLocation(row.location) !== locationType) return false;
+      if (field && row.matches[fieldKey] === null) return false;
+      if (field && match === 'matched' && !row.matches[fieldKey]) return false;
+      if (field && match === 'corrected' && row.matches[fieldKey]) return false;
+      if (match && !field && match === 'matched' && !row.fullyCorrect) return false;
+      if (match && !field && match === 'corrected' && row.fullyCorrect) return false;
+      return true;
+    });
+    res.set('Cache-Control', 'public, max-age=60');
+    res.json({ items: items.slice(offset, offset + limit), total: items.length, offset, limit });
+  } catch (err) {
+    console.error('Quality review drill-down error:', err.message);
+    res.status(500).json({ error: 'Could not load review examples.' });
+  }
+});
+
 // ── DELETE /api/photos/:id — admin only ──────────────────────────────────────
 app.delete('/api/photos/:id', authenticate, requireSuper, async (req, res) => {
   try {
