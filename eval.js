@@ -128,7 +128,7 @@ async function analyse(row, imgB64, key) {
       { type: 'text', text: buildUserPrompt(gps, null) }
     ] }]
   };
-  if (MODEL === 'claude-opus-5-6') body.thinking = { type: 'disabled' };   // same as production
+  if (MODEL === 'claude-opus-5-6') { body.thinking = { type: 'adaptive' }; body.output_config = { effort: 'low' }; }   // same as production
   for (let attempt = 0; attempt < 3; attempt++) {
     const res = await fetch('https://api.anthropic.com/v1/messages', {
       method: 'POST',
@@ -183,7 +183,7 @@ async function main() {
   const summary = summarise(results);
   console.log('\nField      exact   close   (n)');
   for (const f of FIELDS) console.log(`${f.padEnd(9)} ${pct(summary[f].exact)} ${pct(summary[f].close)}   (${summary[f].n})`);
-  const cost = (tokensIn * 5 + tokensOut * 25) / 1e6;
+  const cost = (tokensIn * 4 + tokensOut * 20) / 1e6;
   console.log(`\nTokens: ${tokensIn} in / ${tokensOut} out  (~$${cost.toFixed(2)} at Opus 5.6 list price)${failed ? `  · ${failed} failed` : ''}`);
 
   fs.mkdirSync(OUT_DIR, { recursive: true });

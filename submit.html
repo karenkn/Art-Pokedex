@@ -683,7 +683,7 @@
       }
 
       const data = await response.json();
-      const text = data.content?.[0]?.text || '';
+      const text = data.content?.find(b => b.type === 'text')?.text || '';
       const jsonMatch = text.match(/\{[\s\S]*\}/);
       if (!jsonMatch) throw new Error('Could not parse AI response. Please try again.');
       const parsed = JSON.parse(jsonMatch[0]);
@@ -786,7 +786,7 @@
       if (!res.ok) { const e = await res.json().catch(() => ({})); throw new Error(e?.error?.message || `HTTP ${res.status}`); }
 
       const data = await res.json();
-      const text = data.content?.[0]?.text || '';
+      const text = data.content?.find(b => b.type === 'text')?.text || '';
       const jsonMatch = text.match(/\{[\s\S]*\}/);
       if (!jsonMatch) throw new Error('Could not parse AI response. Please try again.');
       const parsed = JSON.parse(jsonMatch[0]);

@@ -732,8 +732,8 @@ app.patch('/api/photos/:id/rating', authenticate, async (req, res) => {
 // traffic is capped per day; logged-in team members are never blocked, only counted.
 //   PUBLIC_ANALYZE_DAILY_USD   estimated $ cap for public AI analysis       (default 2)
 //   PUBLIC_ANALYZE_DAILY_CALLS hard call cap for public AI analysis         (default 100)
-//   PUBLIC_ANALYZE_EST_USD     $ assumed per in-flight call while waiting   (default 0.05)
-//   ANALYZE_USD_PER_MTOK_IN / _OUT   price used to estimate cost            (default 5 / 25)
+//   PUBLIC_ANALYZE_EST_USD     $ assumed per in-flight call while waiting   (default 0.10)
+//   ANALYZE_USD_PER_MTOK_IN / _OUT   price used to estimate cost            (default 4 / 20)
 //   PUBLIC_PLACES_DAILY_CALLS  cap on public Google Places/Geocoding calls  (default 1500)
 //   PUBLIC_ANALYZE_MODEL       model used for public analysis               (default claude-opus-5-6)
 pool.query(`
@@ -750,10 +750,10 @@ const envNum = (name, dflt) => { const n = Number(process.env[name]); return Num
 const CAPS = {
   analyzeUsd:   envNum('PUBLIC_ANALYZE_DAILY_USD', 2),
   analyzeCalls: envNum('PUBLIC_ANALYZE_DAILY_CALLS', 100),
-  analyzeEst:   envNum('PUBLIC_ANALYZE_EST_USD', 0.05),
+  analyzeEst:   envNum('PUBLIC_ANALYZE_EST_USD', 0.10),
   placesCalls:  envNum('PUBLIC_PLACES_DAILY_CALLS', 1500)
 };
-const PRICE_IN = envNum('ANALYZE_USD_PER_MTOK_IN', 5), PRICE_OUT = envNum('ANALYZE_USD_PER_MTOK_OUT', 25);
+const PRICE_IN = envNum('ANALYZE_USD_PER_MTOK_IN', 4), PRICE_OUT = envNum('ANALYZE_USD_PER_MTOK_OUT', 20);
 const PUBLIC_ANALYZE_MODEL = process.env.PUBLIC_ANALYZE_MODEL || 'claude-opus-5-6';
 const utcDay = () => new Date().toISOString().slice(0, 10);
 const usageCache = new Map();         // `${day}|${kind}` -> { calls, cost, inflight }
@@ -824,6 +824,12 @@ const analyzeGate = async (req, res, next) => {
   return analyzeLimit(req, res, next);               // 20 calls / 15 min / IP for the public
 };
 
+// Opus 5.6 rejects `temperature` and can't switch thinking off; it thinks adaptively (thinking tokens bill as
+// output). Keep it to a minimum with low effort to cut cost/latency. Any other PUBLIC_ANALYZE_MODEL keeps temperature 0.
+const modelSettings = model => model === 'claude-opus-5-6'
+  ? { thinking: { type: 'adaptive' }, output_config: { effort: 'low' } }
+  : { temperature: 0 };
+
 // Validate a public request and build the Anthropic payload. Returns { error } or { payload }.
 function buildPublicAnalyzePayload(body) {
   const b = body && typeof body === 'object' ? body : {};
@@ -859,8 +865,8 @@ function buildPublicAnalyzePayload(body) {
   return {
     payload: {
       model: PUBLIC_ANALYZE_MODEL,
-      max_tokens: b.mode === 'identify' ? 800 : 900,
-      temperature: 0,
+      max_tokens: MAX_TOKENS_CAP,                    // thinking tokens count against this too, so leave headroom
+      ...modelSettings(PUBLIC_ANALYZE_MODEL),
       ...(b.mode === 'identify' ? { system: ArtPrompts.SYSTEM_PROMPT } : {}),
       messages: [{ role: 'user', content: [
         { type: 'image', source: { type: 'base64', media_type: img.media_type, data: img.data } },
@@ -949,10 +955,7 @@ app.post('/api/analyze', analyzeGate, async (req, res) => {
   if (typeof system === 'string' && system.length > 0) {
     safePayload.system = system.slice(0, 4000);  // cap system prompt length
   }
-  // Opus 5.6 thinks adaptively by default (thinking tokens bill as output). Turn it off to cut cost/latency.
-  if (model === 'claude-opus-5-6') {
-    safePayload.thinking = { type: 'disabled' };
-  }
+  if (model === 'claude-opus-5-6') Object.assign(safePayload, modelSettings(model));
 
   try {
     const anthropicRes = await callAnthropic(safePayload);
