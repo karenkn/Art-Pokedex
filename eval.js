@@ -183,7 +183,7 @@ async function main() {
   const summary = summarise(results);
   console.log('\nField      exact   close   (n)');
   for (const f of FIELDS) console.log(`${f.padEnd(9)} ${pct(summary[f].exact)} ${pct(summary[f].close)}   (${summary[f].n})`);
-  const cost = (tokensIn * 5 + tokensOut * 25) / 1e6;
+  const cost = (tokensIn * 4 + tokensOut * 20) / 1e6;
   console.log(`\nTokens: ${tokensIn} in / ${tokensOut} out  (~$${cost.toFixed(2)} at Opus 5.6 list price)${failed ? `  · ${failed} failed` : ''}`);
 
   fs.mkdirSync(OUT_DIR, { recursive: true });

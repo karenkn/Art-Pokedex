@@ -733,7 +733,7 @@ app.patch('/api/photos/:id/rating', authenticate, async (req, res) => {
 //   PUBLIC_ANALYZE_DAILY_USD   estimated $ cap for public AI analysis       (default 2)
 //   PUBLIC_ANALYZE_DAILY_CALLS hard call cap for public AI analysis         (default 100)
 //   PUBLIC_ANALYZE_EST_USD     $ assumed per in-flight call while waiting   (default 0.10)
-//   ANALYZE_USD_PER_MTOK_IN / _OUT   price used to estimate cost            (default 5 / 25)
+//   ANALYZE_USD_PER_MTOK_IN / _OUT   price used to estimate cost            (default 4 / 20)
 //   PUBLIC_PLACES_DAILY_CALLS  cap on public Google Places/Geocoding calls  (default 1500)
 //   PUBLIC_ANALYZE_MODEL       model used for public analysis               (default claude-opus-5-6)
 pool.query(`
@@ -753,7 +753,7 @@ const CAPS = {
   analyzeEst:   envNum('PUBLIC_ANALYZE_EST_USD', 0.10),
   placesCalls:  envNum('PUBLIC_PLACES_DAILY_CALLS', 1500)
 };
-const PRICE_IN = envNum('ANALYZE_USD_PER_MTOK_IN', 5), PRICE_OUT = envNum('ANALYZE_USD_PER_MTOK_OUT', 25);
+const PRICE_IN = envNum('ANALYZE_USD_PER_MTOK_IN', 4), PRICE_OUT = envNum('ANALYZE_USD_PER_MTOK_OUT', 20);
 const PUBLIC_ANALYZE_MODEL = process.env.PUBLIC_ANALYZE_MODEL || 'claude-opus-5-6';
 const utcDay = () => new Date().toISOString().slice(0, 10);
 const usageCache = new Map();         // `${day}|${kind}` -> { calls, cost, inflight }

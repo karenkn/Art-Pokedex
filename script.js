@@ -771,7 +771,7 @@ async function loadSavedPhotos() {
           description:    row.description    || '',
           artistHint:     row.artist_hint    || '',
           manuallyEdited: row.manually_edited || false,
-          model:          row.ai_model       || 'claude-opus-5-6'
+          model:          row.ai_model       || 'Claude'
         }
       };
       photos.push(photo);
@@ -1371,7 +1371,7 @@ async function reanalyzeFromEdit() {
       headers: authHeaders(),
       body: JSON.stringify({
         model:      'claude-opus-5-6',
-        max_tokens: 2048,
+        max_tokens: 4096,   // thinking tokens count against this too
         messages: [{
           role: 'user',
           content: [
