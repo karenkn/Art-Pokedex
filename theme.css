@@ -112,7 +112,7 @@ header :focus-visible, .header-mobile-menu :focus-visible { outline-color: #fff;
   .photo-title { font-size: 14px; }
   .card-artist, .card-movement, .card-location,
   .photo-card.featured .card-artist, .photo-card.featured .card-movement, .photo-card.featured .card-location { font-size: 11px; }
-  .photo-meta, .like-btn { font-size: 11px; }
+  .photo-meta { font-size: 11px; }
   .photo-card.featured .photo-title { font-size: 18px; }
 }
 @media (prefers-reduced-motion: reduce) {

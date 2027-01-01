@@ -2094,10 +2094,6 @@ function photoCard(p, featured = false) {
         <div class="photo-meta-right">
           <span class="${confClass}">✓ ${d.confidence}%</span>
           ${p.rating != null ? `<span class="card-rating${p.tier ? ' tier-' + p.tier : ''}">${p.rating % 1 === 0 ? p.rating : p.rating.toFixed(1)}</span>` : ''}
-          <button class="like-btn${likedIds.has(p.id) ? ' liked' : ''}"
-                  onclick="event.stopPropagation(); likePhoto('${p.id}', event)">
-            <span class="heart">♡</span>${p.likes || 0}
-          </button>
         </div>
       </div>`;
   } else if (p.status === 'error') {
@@ -2682,7 +2678,6 @@ async function likePhoto(id, event) {
     likedIds.add(id);
     if (photo) photo.likes = (photo.likes || 0) + 1;
   }
-  render();
   if (activeModalId === id) refreshModalLikeBtn(photo);
 
   // Sync with server
@@ -2693,7 +2688,6 @@ async function likePhoto(id, event) {
     const data = await res.json();
     if (photo && data.likes !== undefined) {
       photo.likes = data.likes;
-      render();
       if (activeModalId === id) refreshModalLikeBtn(photo);
     }
   } catch { /* optimistic update already applied */ }
