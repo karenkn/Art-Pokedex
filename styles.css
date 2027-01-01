@@ -325,16 +325,6 @@
     }
     .photo-card.pinned .pinned-badge { display: block; }
     .photo-card:not(.pinned) .pinned-badge { display: none; }
-    .like-btn {
-      display: inline-flex; align-items: center; gap: 3px;
-      background: none; border: none;
-      padding: 0;
-      font-size: 9px; font-weight: 500; color: var(--faint);
-      cursor: pointer; transition: color 0.2s;
-    }
-    .like-btn:hover { color: var(--brand-text); }
-    .like-btn.liked  { color: var(--brand-text); }
-    .like-btn .heart { font-size: 10px; }
     .modal-like-btn {
       margin-top: 16px;
       margin-left: 8px;
@@ -493,8 +483,6 @@
       .confidence-med  { color: #f0c060; }
       .confidence-low  { color: #f29a9a; }
       .card-rating { background: rgba(255,255,255,0.92); color: #6b6560; }
-      .like-btn { color: #eee; }
-      .like-btn:hover, .like-btn.liked { color: #ff8a6a; }
 
       /* Bottom-anchored image badges move up top so they don't collide with the new caption overlay */
       .new-badge    { bottom: auto; top: 36px; right: 8px; }
@@ -1124,7 +1112,6 @@ body.select-mode .photo-card.selected {
   .delete-btn::after, .select-checkbox::after { content: ''; position: absolute; inset: -9px; }
   .delete-btn { width: 32px; height: 32px; line-height: 32px; font-size: 15px; }
   .select-checkbox { width: 30px; height: 30px; font-size: 15px; }
-  .like-btn { padding: 8px 6px; margin: -8px -6px; }
 }
 /* No hover on touch screens — show the admin delete control so it's reachable */
 @media (hover: none) {
